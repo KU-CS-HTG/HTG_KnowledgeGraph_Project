@@ -1,6 +1,7 @@
 """문서 원본(pdf, hwpx, html, txt, md)에서 본문 텍스트를 뽑는다. 원본은 PDF를 모델에 직접 올렸지만,
 우리 문서는 형식이 섞여 있고(hwpx 등) 근거 문장이 원문에 있는지 검사해야 해서 텍스트로 바꿔 쓴다.
 `.hwp`(옛 한글 형식)는 지원하지 않는다: hwpx나 pdf로 저장해서 쓴다."""
+import html
 import re
 import subprocess
 import zipfile
@@ -40,7 +41,7 @@ def _hwpx(path: Path) -> str:
             xml = z.read(name).decode("utf-8", errors="replace")
             for para in re.findall(r"<hp:p\b.*?</hp:p>", xml, flags=re.S):
                 t = "".join(re.findall(r"<hp:t>(.*?)</hp:t>", para, flags=re.S))
-                texts.append(re.sub(r"<[^>]+>", "", t))
+                texts.append(html.unescape(re.sub(r"<[^>]+>", "", t)))
     return "\n".join(texts)
 
 

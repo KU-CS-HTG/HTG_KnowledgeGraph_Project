@@ -164,8 +164,8 @@ def main():
         import zipfile
         z = Path(d, "a.hwpx")
         with zipfile.ZipFile(z, "w") as zf:
-            zf.writestr("Contents/section0.xml", "<hs:sec><hp:p><hp:run><hp:t>" + "한글 문단 " * 60 + "</hp:t></hp:run></hp:p></hs:sec>")
-        assert "한글 문단" in extract_text(z)
+            zf.writestr("Contents/section0.xml", "<hs:sec><hp:p><hp:run><hp:t>" + "한글 문단 " * 60 + "&lt;GB&gt;</hp:t></hp:run></hp:p></hs:sec>")
+        assert "한글 문단" in extract_text(z) and "<GB>" in extract_text(z)      # hwpx의 &lt; 같은 기호를 원래 글자로 되돌린다
     # 5) 임베딩 시험의 순위와 요약 계산(가짜 모델: 글자 수를 벡터로)
     import numpy as np
     import embedding_eval as E
