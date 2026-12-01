@@ -1,4 +1,4 @@
-# 보안 사건 추출 파이프라인 (운영-D5, 1~3단계)
+# 보안 사건 추출 파이프라인 (운영-D5)
 
 원본 ClimateKG 코드를 고쳐 쓰는 대신, 보안 분야용 코드를 이 폴더에 새로 쓰고 원본은 `_original_climatekg/`에 읽기 전용으로 두었다(출처 커밋은 그 폴더의 README).
 LLM은 Gemini에서 **Claude**로 바꿨다. 모델은 `llm.py`에서만 부른다.
@@ -14,7 +14,9 @@ LLM은 Gemini에서 **Claude**로 바꿨다. 모델은 `llm.py`에서만 부른�
 | `prompts_deprecated.py`, `consts.py`의 기후 정의 | `prompts.py` | `extraction/consts.py`의 정의, 관계, 시드, 규칙을 읽어 프롬프트를 만든다(다시 쓰지 않음) |
 | `ontology_conformance_agent.py` (기후 어휘 집합 6개) | `conformance.py` | 관계·종류 조합, ID 형식(`ID_PATTERNS`), 닫힌 시드(RootCause, ActorOrigin) 검사. **근거 문장이 원문에 실제로 있는지**도 검사(`quote_verified`). 버리지 않고 표시만 한다 |
 | `find_papers.py`, `parse_pdfs_olmocr.py` | `doc_text.py` | pdf(pdftotext), hwpx, html, txt, md에서 본문 추출. `.hwp`는 미지원 |
-| `entity_linking.py`, `create_embeddings.py`, `kg_create/` | **아직 안 함** | 아래 "남은 일" |
+| `entity_linking.py` (1,568줄, 모든 종류를 임베딩 0.8로 합치고 애매하면 LLM) | `entity_linking.py` | 종류마다 다른 규칙(아래 "개체 연결 규칙"). 임계값 자동 합치기 없음. Neo4j 세션 없이 파일만 읽고 쓴다 |
+| `create_embeddings.py` | `embedding_eval.build_index` + `SemanticMatcher` | 색인을 실행 때 만든다(약 1분, CPU). 저장 파일은 아직 없음 |
+| `kg_create/` | **아직 안 함** | 아래 "남은 일" |
 | `validation_agent.py`, `evaluation_agent.py`, `evidence_validation_agent.py` | **아직 안 함** | 같은 `llm.py`로 옮길 예정. 근거 문장 검사로 일부 대체 가능한지 먼저 본다 |
 
 ## 실행
@@ -49,8 +51,25 @@ python pipeline/extraction_agent.py --docs-dir <문서 폴더> --out-dir <출력
 
 **결정(제안): 임베딩은 후보를 찾는 데만 쓴다.** 연결 순서는 (1) 정확 일치(ID, 이름, 별칭 사전) (2) 질의를 Claude가 영어로 옮긴 뒤 임베딩으로 상위 5개 후보 (3) Claude가 후보 중에 같은 것이 있는지 판정, 없으면 `no_match` (4) 애매하면 사람 확인. 점수 임계값으로 자동 합치지 않는다.
 
-## 남은 일 (4~6단계)
-1. `entity_linking.py` 대체: `EXACT_ID_ENTITIES`(CVE, CWE, ATT&CK ID는 정확히 일치), `Incident`는 `incident_resolution.py`, `Organization`은 별칭 사전, 나머지는 이름 유사도(임베딩 모델은 아직 정하지 않음).
+## 개체 연결 규칙 (`entity_linking.py`)
+
+| 종류 | 처리 |
+| --- | --- |
+| Vulnerability(CVE), Weakness(CWE), Technique | **정확한 ID로만** 연결. ID 형식이 맞아도 목록에 없으면 `unverified_id`(CVE) 또는 `review`(CWE, 기법; 폐기된 기법 ID는 `replaced_by`를 보여 줌). 번호 없이 이름만 있으면(`DirtyCow`) 번호를 만들지 않고 `no_id`. CWE와 기법은 이름이 **정확히** 같을 때만 이름으로 연결 |
+| ActorOrigin, RootCause | 닫힌 시드와 정확히 일치. RootCause가 시드에 없으면 의미 후보를 거쳐 새 노드 대기 |
+| ThreatActor | `actors.plan_actor`: ATT&CK 정확 일치만 연결, MISP는 후보, 별칭 사전(사람이 확정한 것 포함), 새 이름은 확인 대기 |
+| MalwareFamily | ATT&CK 소프트웨어 이름·별칭이 정확히 하나에 일치하면 연결, 여럿이면 확인 |
+| Organization | 별칭 사전(`ORG_ALIAS_SEED`). 없으면 새 노드(확인 대기) |
+| Incident | 문서 전체의 사건 언급을 `incident_resolution.resolve`로 먼저 묶고, 트리플렛의 사건 이름을 사건 ID에 잇는다 |
+| AttackBehavior, Asset, Campaign, Product | 새 노드 |
+| 의미 후보(못 이은 이름에만) | 질의를 Claude가 영어로 옮김 → bge-m3로 상위 5개 → Claude가 같은 것을 고르거나 `null`. 후보 밖 ID는 버린다. **점수 임계값은 쓰지 않는다.** 파일럿 동안은 Claude가 고른 것도 `review`(사람 확인) |
+
+출력: 문서마다 `source_link`, `target_link`(상태, 방법, 노드 ID, 이유, 후보)가 붙은 JSON, `incidents.json`, `new_nodes.json`, `incident_review_queue.json`, 사람이 판정하는 `entity_review.csv`(`행` = 엑셀 행, `judge`, `judge_id`, `judge_note` 빈 칸). 상태: `linked`, `review`, `new_pending`, `unverified_id`, `no_id`, `rejected`.
+
+시험(`test_pipeline.py`): 실제 `data/` 뼈대와 가짜 LLM, 가짜 임베딩으로 규칙을 확인했다. 실제 bge-m3 임베딩과 가짜 LLM 응답으로 "공급망 침해" → T1195 후보 흐름이 이어지는 것도 한 번 돌려 봤다. **실제 Claude 판정은 돌려 본 적이 없다.**
+
+## 남은 일 (5~6단계와 보강)
+1. ~~`entity_linking.py` 대체~~ 완료(위). 사람 확인 결과(`entity_review.csv`의 `judge`)를 다시 읽어 반영하는 코드는 아직 없다(`actor_review.py`와 같은 방식으로 필요).
 2. 그래프 적재 코드(`neo4j_v2.py` 대체)와 뼈대 노드 생성.
 3. 기법 매핑 단계(`attack_mapping.py`)를 추출 뒤에 연결.
 4. 실제 문서 22건으로 소규모 실행, 정답표 28행과 대조. 문서와 키가 필요하다.

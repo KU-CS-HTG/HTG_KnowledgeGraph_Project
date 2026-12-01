@@ -23,6 +23,87 @@ def triplet(**kw):
     t.update(kw)
     return t
 
+def test_entity_linking():
+    """뼈대는 실제 `data/` 파일을 쓰고, 의미 후보 단계는 가짜 임베딩과 가짜 LLM으로 시험한다."""
+    import numpy as np
+    import entity_linking as L
+
+    bb = L.Backbone.load()
+    ln = lambda t, i, **kw: L.link_entity(t, i, bb, **kw)
+    # 정확한 ID: 형식이 맞아도 우리 목록에 없으면 연결하지 않고 표시한다
+    assert ln("Vulnerability", "CVE-2016-5195")["status"] == "linked"
+    assert ln("Vulnerability", "cve-2016-5195")["node_id"] == "CVE-2016-5195"            # 대소문자 무시
+    assert ln("Vulnerability", "CVE-2099-0001")["status"] == "unverified_id"
+    assert ln("Vulnerability", "DirtyCow")["status"] == "no_id"                           # 번호 없이 이름만: 번호를 지어내지 않는다
+    assert ln("Weakness", "CWE-256")["status"] == "linked" and ln("Weakness", "CWE-99999")["status"] == "review"
+    assert ln("Weakness", "Plaintext Storage of a Password")["node_id"] == "CWE-256"      # 이름이 정확히 같을 때만
+    assert ln("Technique", "T1505.003")["status"] == "linked" and ln("Technique", "Web Shell")["node_id"] == "T1505.003"
+    old = ln("Technique", "T1066")
+    assert old["status"] == "review" and old["reason"] == "replaced_attack_id" and old["replaced_by"]
+    # 닫힌 시드, 행위자, 악성코드, 조직
+    assert ln("ActorOrigin", "FORMER_INSIDER")["status"] == "linked" and ln("ActorOrigin", "INSIDER")["status"] == "review"
+    assert ln("RootCause", "WEAK_ACCESS_CONTROL")["status"] == "linked"
+    assert ln("RootCause", "서명키를 폐기하지 않음")["status"] == "new_pending"               # 의미 후보 단계가 없으면 새 노드 대기
+    assert ln("ThreatActor", "김수키")["node_id"] == "G0094" and ln("ThreatActor", "Lazarus")["node_id"] == "G0032"
+    assert ln("ThreatActor", "처음 보는 그룹")["status"] == "new_pending"
+    assert ln("MalwareFamily", "BPFDoor")["node_id"] == "S1161"
+    assert ln("Organization", "Coupang")["node_id"] == "쿠팡" and ln("Organization", "어떤 회사")["status"] == "new_pending"
+    assert ln("AttackBehavior", "서명키로 토큰을 위조")["status"] == "new_pending"
+    assert ln("Tactic", "credential access")["node_id"] == "credential-access"
+    # 의미 후보: Claude가 후보 밖 ID를 대면 버리고, 후보 안의 ID는 파일럿 동안 사람 확인으로 둔다
+    class Toy:
+        def encode(self, texts):
+            v = np.array([[t.lower().count(c) for c in "abcdefghijklmnopqrstuvwxyz"] + [1.0] for t in texts], dtype=float)
+            return v / np.linalg.norm(v, axis=1, keepdims=True)
+    index = {"Technique": [("Web Shell", "T1505.003"), ("Phishing", "T1566")]}
+    fake = lambda match_id, conf="high": FakeClient({"Query_Translation_Model": {"english": "web shell"},
+                                                    "Match_Judgment_Model": {"match_id": match_id, "confidence": conf, "reason": "r"}})
+    m = L.SemanticMatcher(index, Toy(), fake("T1505.003"), bb.semantic_names())
+    r = ln("Technique", "웹쉘 설치", matcher=m)
+    assert r["status"] == "review" and r["suggested_id"] == "T1505.003" and r["candidates"] and r["english"] == "web shell"
+    m = L.SemanticMatcher(index, Toy(), fake("T9999"), bb.semantic_names())
+    r = ln("Technique", "웹쉘 설치", matcher=m)
+    assert r["status"] == "review" and r["reason"] == "llm_no_match" and "suggested_id" not in r        # 지어낸 ID는 버림
+    L.LLM_LINK_REQUIRES_HUMAN = False
+    try:
+        assert ln("Technique", "웹쉘 설치", matcher=L.SemanticMatcher(index, Toy(), fake("T1505.003"), bb.semantic_names()))["status"] == "linked"
+        assert ln("Technique", "웹쉘 설치", matcher=L.SemanticMatcher(index, Toy(), fake("T1505.003", "low"), bb.semantic_names()))["status"] == "review"
+    finally:
+        L.LLM_LINK_REQUIRES_HUMAN = True
+    # 문서 묶음: 같은 조직과 시기의 사건 언급은 한 사건으로 합쳐지고, 트리플렛의 사건 이름이 사건 ID로 이어진다
+    def doc(doc_id, name, org, date):
+        return {"doc_id": doc_id, "source_type": "media", "document_date": date,
+                "incident_mentions": [{"name": name, "breached_org": org, "headline_date": date, "attack_span_start": "", "attack_span_end": "", "signals": ["CVE-2016-5195"]}],
+                "kg_extraction_triplets": [{"source_entity_instance": name, "source_entity_type": "Incident", "relation": "EXPLOITED_VULNERABILITY",
+                                            "target_entity_instance": "CVE-2016-5195", "target_entity_type": "Vulnerability",
+                                            "assertion_status": "confirmed", "evidence_quote": "q"},
+                                           {"source_entity_instance": name, "source_entity_type": "Incident", "relation": "HAS_ACTOR_ORIGIN",
+                                            "target_entity_instance": "FORMER_INSIDER", "target_entity_type": "ActorOrigin",
+                                            "assertion_status": "claimed", "evidence_quote": "q"},
+                                           {"source_entity_instance": name, "source_entity_type": "Incident", "relation": "USED_BEHAVIOR",
+                                            "target_entity_instance": "알 수 없는 행동", "target_entity_type": "AttackBehavior",
+                                            "assertion_status": "confirmed", "evidence_quote": "q"},
+                                           {"source_entity_instance": name, "source_entity_type": "Incident", "relation": "EXPLOITED_WEAKNESS",
+                                            "target_entity_instance": "CWE-99999", "target_entity_type": "Weakness",
+                                            "assertion_status": "confirmed", "evidence_quote": "q"}],
+                "entities_extracted": [{"entity_instance": "DirtyCow", "entity_type": "Vulnerability", "issues": []}]}
+    res = L.link_documents([doc("A", "SKT 유심 유출", "SK텔레콤", "2025-04"), doc("B", "SK Telecom breach", "SKT", "2025-05"),
+                            doc("C", "쿠팡 유출", "쿠팡", "2025-12")], bb)
+    assert len(res["incidents"]) == 2, res["incidents"]
+    a, b = res["docs"][0], res["docs"][1]
+    ia, ib = a["kg_extraction_triplets"][0]["source_link"], b["kg_extraction_triplets"][0]["source_link"]
+    assert ia["status"] == "linked" and ia["node_id"] == ib["node_id"] and ia["node_id"].startswith("INC-SK텔레콤-")
+    assert a["link_summary"]["linked"] >= 6
+    q = {(r["entity_type"], r["instance"]): r for r in res["entity_review_queue"]}
+    assert ("Weakness", "CWE-99999") in q and q[("Weakness", "CWE-99999")]["docs"] == ["A", "B", "C"]      # 같은 항목은 한 줄로 모아 문서만 나열
+    assert ("Vulnerability", "DirtyCow") in q
+    assert {n["instance"] for n in res["new_nodes"]} == {"알 수 없는 행동"}
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        L.write_review_csv(res["entity_review_queue"], Path(d, "q.csv"))
+        rows = list(__import__("csv").DictReader(open(Path(d, "q.csv"), encoding="utf-8-sig")))
+        assert rows[0]["행"] == "2" and rows[0]["judge"] == "" and "A, B, C" in rows[0]["docs"] or any("A, B, C" in r["docs"] for r in rows)
+
 
 def main():
     # 1) 근거 문장 검사와 규칙 검사
@@ -99,6 +180,7 @@ def main():
     assert rows[0]["hit_top1"] and rows[0]["rank_of_expected"] == 1 and rows[1]["hit_top1"] == ""
     assert E.summarize(rows)["by_kind"]["Technique"] == {"n": 1, "top1": 1, "top3": 1}
     assert len(E.build_index()["ThreatActor"]) > 178, "별칭이 색인에 들어가지 않음"
+    test_entity_linking()
     print("파이프라인 자체 시험 통과")
 
 
