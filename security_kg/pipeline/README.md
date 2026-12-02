@@ -30,6 +30,27 @@ python pipeline/extraction_agent.py --docs-dir <문서 폴더> --out-dir <출력
 
 문서 원본은 저장소에 올리지 않는다(운영-D2: 드라이브에 보관, 파일 이름 `<doc_id>.<확장자>`). 출력은 `<doc_id>.json`이고, 이미 있으면 건너뛴다.
 
+## 사람 판정 반영 (`link_review.py`, `link_decisions.py`)
+
+```
+entity_linking.py → entity_review.csv → 사람이 judge 채움 → link_review.py → data/link_decisions.json → entity_linking.py 다시 실행
+```
+
+- 검토표 열: `행`(엑셀 행), `entity_type`, `instance`, `status`, `reason`, `suggested_id`, `candidates`, `docs`, `evidence`, `judge`, `judge_id`, `judge_note`. 한 이름은 한 줄로 모으고 나온 문서를 `docs`에 나열한다.
+- 대기열에 오르는 것: `review`, `unverified_id`, `no_id`, 그리고 뼈대나 시드와 비교할 수 있는 종류(MalwareFamily, ThreatActor, RootCause, Organization, Product)의 `new_pending`. AttackBehavior, Asset, Campaign의 새 노드는 확인하지 않는다.
+- `judge` 값: `연결`(대상은 `judge_id`, 비면 `suggested_id`; 실제 목록에 있는 ID여야 함), `새 노드`(닫힌 목록인 CVE, CWE, 기법, 전술은 불가), `제외`(`judge_note` 필수), `판단 불가`(`judge_note` 필수, 결정을 기록하지 않고 계속 대기).
+- 결정은 추적되는 `data/link_decisions.json`에 `{종류|정규화한 이름 → 결정, 대상, 판정자, 날짜, 메모}`로 저장된다. 같은 이름의 결정을 바꾸면 이전 결정은 `history`에 남는다. 결정은 문서와 무관하게 이름 단위로 적용되고, 자동 규칙보다 **앞선다**.
+- 판정이 들어 있는 `entity_review.csv`는 `entity_linking.py`가 덮어쓰지 않는다(`--force`로만). 결정을 반영한 뒤 다시 돌리면 처리된 항목은 대기열에서 빠진다.
+- 새 상태: `new_confirmed`(사람이 새 노드로 확정), `excluded`(사람이 버림).
+- 행위자 이름은 이 표와 기존 `actor_review.py`(`data/actor_decisions.json`) 둘 다에서 결정할 수 있다. 같은 이름에 둘이 다르면 이 표의 결정이 앞선다.
+
+```bash
+python pipeline/link_review.py --sheet <출력 폴더>/entity_review.csv --by Taegyu --dry-run   # 검사만
+python pipeline/link_review.py --sheet <출력 폴더>/entity_review.csv --by Taegyu             # 반영
+```
+
+문제가 있는 행(없는 ID, 이유 없는 `제외`, 닫힌 목록에 `새 노드` 등)은 반영하지 않고 이유를 알려 준다. 나머지 행은 반영된다.
+
 ## 임베딩 모델 시험 결과 (BAAI/bge-m3, 2026-11-27)
 
 `embedding_eval.py`, 질의 `embedding_eval_cases.csv`(40개), 결과 `embedding_eval_result.csv`. 뼈대 색인은 ATT&CK 기법 706, 전술 15, 소프트웨어와 별칭, 그룹과 별칭, CWE 984, RootCause 시드를 쓴다. CPU에서 약 1분.
@@ -69,7 +90,7 @@ python pipeline/extraction_agent.py --docs-dir <문서 폴더> --out-dir <출력
 시험(`test_pipeline.py`): 실제 `data/` 뼈대와 가짜 LLM, 가짜 임베딩으로 규칙을 확인했다. 실제 bge-m3 임베딩과 가짜 LLM 응답으로 "공급망 침해" → T1195 후보 흐름이 이어지는 것도 한 번 돌려 봤다. **실제 Claude 판정은 돌려 본 적이 없다.**
 
 ## 남은 일 (5~6단계와 보강)
-1. ~~`entity_linking.py` 대체~~ 완료(위). 사람 확인 결과(`entity_review.csv`의 `judge`)를 다시 읽어 반영하는 코드는 아직 없다(`actor_review.py`와 같은 방식으로 필요).
+1. ~~`entity_linking.py` 대체~~ 완료(위). 사람 판정 반영은 완료(위 "사람 판정 반영").
 2. 그래프 적재 코드(`neo4j_v2.py` 대체)와 뼈대 노드 생성.
 3. 기법 매핑 단계(`attack_mapping.py`)를 추출 뒤에 연결.
 4. 실제 문서 22건으로 소규모 실행, 정답표 28행과 대조. 문서와 키가 필요하다.

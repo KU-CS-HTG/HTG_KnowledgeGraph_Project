@@ -106,6 +106,82 @@ def test_entity_linking():
         rows = list(__import__("csv").DictReader(open(Path(d, "q.csv"), encoding="utf-8-sig")))
         assert rows[0]["행"] == "2" and rows[0]["judge"] == "" and "A, B, C" in rows[0]["docs"] or any("A, B, C" in r["docs"] for r in rows)
 
+def test_link_review():
+    """연결 → 검토표 → 사람 판정 → 결정 파일 → 다시 연결의 전체 흐름을 시험한다."""
+    import csv as _csv
+    import tempfile
+    import entity_linking as L
+    import link_decisions as LD
+    import link_review as R
+
+    bb = L.Backbone.load()
+    bb.link_decisions = LD.empty()
+    def trip(rel, ttype, inst, etype2=None):
+        return {"source_entity_instance": "사건 X", "source_entity_type": "Incident", "relation": rel, "target_entity_instance": inst,
+                "target_entity_type": ttype, "assertion_status": "confirmed", "evidence_quote": "q"}
+    doc = {"doc_id": "D1", "source_type": "media", "document_date": "2025-06",
+           "incident_mentions": [{"name": "사건 X", "breached_org": "쿠팡", "headline_date": "2025-06", "signals": []}],
+           "kg_extraction_triplets": [trip("EXPLOITED_VULNERABILITY", "Vulnerability", "DirtyCow"),
+                                      trip("USED_MALWARE", "MalwareFamily", "슬리버"),
+                                      trip("USED_MALWARE", "MalwareFamily", "가짜 도구"),
+                                      trip("EXPLOITED_WEAKNESS", "Weakness", "CWE-99999"),
+                                      trip("USED_TECHNIQUE", "Technique", "웹쉘 설치"),
+                                      trip("HAS_ROOT_CAUSE", "RootCause", "서명키를 폐기하지 않음")],
+           "entities_extracted": []}
+    res = L.link_documents([doc], bb)
+    q = {r["instance"]: r for r in res["entity_review_queue"]}
+    assert set(q) == {"DirtyCow", "슬리버", "가짜 도구", "CWE-99999", "웹쉘 설치", "서명키를 폐기하지 않음"}, set(q)
+    assert q["슬리버"]["status"] == "new_pending"                      # 새 노드도 비교 가능한 종류면 사람이 본다
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d, "entity_review.csv")
+        L.write_review_csv(res["entity_review_queue"], path)
+        rows = R.read_sheet(path)
+        by = {r["instance"]: r for r in rows}
+        # 사람 판정: 올바른 것, 잘못된 것, 필요한 이유가 빠진 것을 섞는다
+        by["DirtyCow"].update(judge="연결", judge_id="cve-2016-5195")
+        by["슬리버"].update(judge="연결", judge_id="S0633")                 # ATT&CK 소프트웨어 Sliver
+        by["가짜 도구"].update(judge="제외")                               # 이유 없음 → 문제
+        by["CWE-99999"].update(judge="새 노드")                           # 닫힌 목록 → 문제
+        by["웹쉘 설치"].update(judge="연결", judge_id="T1505.003")
+        by["서명키를 폐기하지 않음"].update(judge="판단 불가", judge_note="근거 확인 필요")
+        with open(path, "w", encoding="utf-8-sig", newline="") as f:
+            w = _csv.DictWriter(f, list(rows[0]), lineterminator="\r\n"); w.writeheader(); w.writerows(rows)
+        try:
+            L.write_review_csv(res["entity_review_queue"], path)
+            raise AssertionError("판정이 있는 검토표를 덮어씀")
+        except FileExistsError:
+            pass
+        dec = LD.empty()
+        rep = R.apply_sheet(rows, dec, bb, "Taegyu", "2026-12-02")
+        probs = " | ".join(rep["problems"])
+        assert len(rep["problems"]) == 2 and "이유가 필요" in probs and "닫힌 목록" in probs, rep["problems"]
+        assert len(rep["applied"]) == 3 and len(rep["pending"]) == 1, rep
+        # 잘못된 대상 ID와 인식 못 하는 판정 값은 기록하지 않는다
+        bad = [{"행": "2", "entity_type": "Technique", "instance": "x", "judge": "연결", "judge_id": "T9999", "suggested_id": ""},
+               {"행": "3", "entity_type": "Technique", "instance": "y", "judge": "맞음"},
+               {"행": "4", "entity_type": "MalwareFamily", "instance": "z", "judge": "연결", "judge_id": "", "suggested_id": ""}]
+        rep2 = R.apply_sheet(bad, LD.empty(), bb, "T", "2026-12-02")
+        assert len(rep2["problems"]) == 3 and not rep2["applied"], rep2
+        # 결정 파일에 저장하고 다시 연결하면 자동 규칙보다 결정이 앞선다
+        LD.save(dec, Path(d, "dec.json"))
+        bb.link_decisions = LD.load(Path(d, "dec.json"))
+        res2 = L.link_documents([doc], bb)
+        st = {t["target_entity_instance"]: t["target_link"] for t in res2["docs"][0]["kg_extraction_triplets"]}
+        assert st["DirtyCow"]["status"] == "linked" and st["DirtyCow"]["node_id"] == "CVE-2016-5195" and st["DirtyCow"]["decided_by"] == "Taegyu"
+        assert st["슬리버"]["node_id"] == "S0633" and st["슬리버"]["node_name"] == "Sliver" and st["웹쉘 설치"]["node_id"] == "T1505.003"
+        assert st["CWE-99999"]["status"] == "review" and st["가짜 도구"]["status"] == "new_pending"        # 문제 있던 행은 반영되지 않음
+        left = {r["instance"] for r in res2["entity_review_queue"]}
+        assert left == {"가짜 도구", "CWE-99999", "서명키를 폐기하지 않음"}, left                           # 처리된 항목은 대기열에서 빠진다
+        # 결정을 바꾸면 이전 결정이 history에 남는다. 같은 판정을 다시 넣으면 변화 없음
+        r3 = [{"행": "2", "entity_type": "MalwareFamily", "instance": "슬리버", "judge": "새 노드"}]
+        R.apply_sheet(r3, dec, bb, "Taegyu", "2026-12-03")
+        assert dec["history"] and dec["history"][0]["replaced"]["node_id"] == "S0633"
+        assert R.apply_sheet(r3, dec, bb, "Taegyu", "2026-12-03")["unchanged"] == ["2"]
+        # 새 노드로 확정하면 새 노드 목록에 확정 상태로 나온다
+        bb.link_decisions = dec
+        n = {x["instance"]: x["status"] for x in L.link_documents([doc], bb)["new_nodes"]}
+        assert n["슬리버"] == "new_confirmed"
+
 
 def main():
     # 1) 근거 문장 검사와 규칙 검사
@@ -183,6 +259,7 @@ def main():
     assert E.summarize(rows)["by_kind"]["Technique"] == {"n": 1, "top1": 1, "top3": 1}
     assert len(E.build_index()["ThreatActor"]) > 178, "별칭이 색인에 들어가지 않음"
     test_entity_linking()
+    test_link_review()
     print("파이프라인 자체 시험 통과")
 
 
