@@ -258,6 +258,10 @@ def link_documents(docs: list[dict], bb: Backbone, matcher: SemanticMatcher | No
     """추출 JSON 목록 → 연결 결과. 사건은 문서 전체를 보고 먼저 정하고, 나머지 개체는 문서별로 잇는다."""
     mentions = _mentions(docs)
     res = ir.resolve(mentions) if mentions else {"incidents": [], "mention_to_incident": {}, "review_queue": [], "review_pairs": []}
+    for inc in res["incidents"]:                      # 문서가 침해 조직을 밝히지 않은 사건(예: 보안 업체 보고서)은 이름 있는 사건에 합치지 않고 사람이 본다
+        if inc["breached_org"] == "unknown-org":
+            inc["needs_review"] = True
+            inc["review_reasons"] = [*inc["review_reasons"], "breached_org_unknown"]
     by_mid = {m["mention_id"]: m for m in mentions}
     incident_map = {(by_mid[mid]["doc_id"], actors.norm(by_mid[mid]["name"])): inc for mid, inc in res["mention_to_incident"].items()}
     cache: dict = {}

@@ -90,6 +90,8 @@ def test_entity_linking():
     res = L.link_documents([doc("A", "SKT 유심 유출", "SK텔레콤", "2025-04"), doc("B", "SK Telecom breach", "SKT", "2025-05"),
                             doc("C", "쿠팡 유출", "쿠팡", "2025-12")], bb)
     assert len(res["incidents"]) == 2, res["incidents"]
+    anon = L.link_documents([doc("D", "무명 사건", "", "2025-06")], bb)["incidents"]
+    assert anon[0]["needs_review"] and "breached_org_unknown" in anon[0]["review_reasons"]       # 조직을 밝히지 않으면 사람이 본다
     a, b = res["docs"][0], res["docs"][1]
     ia, ib = a["kg_extraction_triplets"][0]["source_link"], b["kg_extraction_triplets"][0]["source_link"]
     assert ia["status"] == "linked" and ia["node_id"] == ib["node_id"] and ia["node_id"].startswith("INC-SK텔레콤-")
