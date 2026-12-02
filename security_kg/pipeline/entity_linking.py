@@ -28,6 +28,7 @@ from pydantic import BaseModel
 from _paths import ROOT, consts  # noqa: I001  (먼저 불러와야 상위 폴더의 모듈을 찾는다)
 
 import actors  # noqa: E402
+import link_decisions as LD  # noqa: E402
 import incident_resolution as ir  # noqa: E402
 
 LLM_LINK_REQUIRES_HUMAN = consts.MAPPING_REQUIRES_HUMAN_CONFIRMATION     # D6과 같은 정책: 파일럿에서는 AI가 고른 연결을 사람이 확인
@@ -92,8 +93,9 @@ class SemanticMatcher:
 
 # ── 뼈대 ─────────────────────────────────────────────────────────────────────
 class Backbone:
-    def __init__(self, attack: dict, cwe: dict, kev: dict, misp: dict, decisions: dict | None = None):
+    def __init__(self, attack: dict, cwe: dict, kev: dict, misp: dict, decisions: dict | None = None, link_decisions: dict | None = None):
         self.attack, self.cwe, self.kev, self.misp = attack, cwe, kev, misp
+        self.link_decisions = link_decisions or LD.empty()           # 사람이 개체 연결에 내린 결정(link_review.py가 만든다)
         self.decisions = decisions or actors.empty_decisions()
         self.actor_idx = actors.build_index(attack, misp)
         self.software_idx = actors.build_software_index(attack)
@@ -111,7 +113,7 @@ class Backbone:
         d = data_dir or ROOT / "data"
         load = lambda n: json.load(open(d / n, encoding="utf-8"))
         return cls(load("attack_catalog.json"), load("cwe_catalog.json"), load("kev.json"), load("misp_threat_actors.json"),
-                   load("actor_decisions.json"))
+                   load("actor_decisions.json"), LD.load(d / "link_decisions.json"))
 
     def semantic_names(self) -> dict:
         names = {tid: t["name"] for tid, t in self.attack["techniques"].items()}
@@ -150,6 +152,9 @@ def link_entity(etype: str, instance: str, bb: Backbone, matcher: SemanticMatche
     inst = (instance or "").strip()
     if not inst:
         return _link("review", etype, instance, reason="empty_name")
+    human = LD.lookup(bb.link_decisions, etype, inst)
+    if human:                                                          # 사람의 결정이 자동 규칙보다 앞선다
+        return _from_decision(etype, inst, human)
     pat = consts.ID_PATTERNS.get(etype)
     if etype in consts.EXACT_ID_ENTITIES and pat and etype != "ActorOrigin":
         return _link_id_entity(etype, inst, pat, bb, matcher)
@@ -188,6 +193,15 @@ def link_entity(etype: str, instance: str, bb: Backbone, matcher: SemanticMatche
     if etype in consts.ENTITY_TYPES_TO_ADD_INSTANCES:                  # Campaign, AttackBehavior, Asset, Product
         return _link("new_pending", etype, inst, reason="open_type_new_node")
     return _link("review", etype, inst, reason="unknown_entity_type")
+
+
+def _from_decision(etype: str, inst: str, h: dict) -> dict:
+    extra = {"decided_by": h["by"], "decided_at": h["at"], "decision_note": h.get("note", "")}
+    if h["decision"] == "link":
+        return _link("linked", etype, inst, "human_decision", h["node_id"], h.get("node_name", ""), **extra)
+    if h["decision"] == "new":
+        return _link("new_confirmed", etype, inst, "human_decision", reason="human_confirmed_new_node", **extra)
+    return _link("excluded", etype, inst, "human_decision", reason="human_excluded", **extra)
 
 
 def _link_id_entity(etype: str, inst: str, pat: str, bb: Backbone, matcher) -> dict:
@@ -258,6 +272,10 @@ def link_documents(docs: list[dict], bb: Backbone, matcher: SemanticMatcher | No
     """추출 JSON 목록 → 연결 결과. 사건은 문서 전체를 보고 먼저 정하고, 나머지 개체는 문서별로 잇는다."""
     mentions = _mentions(docs)
     res = ir.resolve(mentions) if mentions else {"incidents": [], "mention_to_incident": {}, "review_queue": [], "review_pairs": []}
+    for inc in res["incidents"]:                      # 문서가 침해 조직을 밝히지 않은 사건(예: 보안 업체 보고서)은 이름 있는 사건에 합치지 않고 사람이 본다
+        if inc["breached_org"] == "unknown-org":
+            inc["needs_review"] = True
+            inc["review_reasons"] = [*inc["review_reasons"], "breached_org_unknown"]
     by_mid = {m["mention_id"]: m for m in mentions}
     incident_map = {(by_mid[mid]["doc_id"], actors.norm(by_mid[mid]["name"])): inc for mid, inc in res["mention_to_incident"].items()}
     cache: dict = {}
@@ -287,16 +305,19 @@ def link_documents(docs: list[dict], bb: Backbone, matcher: SemanticMatcher | No
             "new_nodes": sorted(nodes.values(), key=lambda n: (n["entity_type"], n["instance"]))}
 
 
+REVIEW_NEW_TYPES = {"MalwareFamily", "ThreatActor", "RootCause", "Organization", "Product"}     # 뼈대나 시드와 비교할 수 있는 종류의 새 노드는 사람이 본다
+
+
 def _collect(lk: dict, doc_id: str, evidence: str, queue: dict, nodes: dict) -> None:
     key = (lk["entity_type"], actors.norm(lk["instance"]))
-    if lk["status"] in ("review", "unverified_id", "no_id"):
+    if lk["status"] in ("review", "unverified_id", "no_id") or (lk["status"] == "new_pending" and lk["entity_type"] in REVIEW_NEW_TYPES):
         r = queue.setdefault(key, {"entity_type": lk["entity_type"], "instance": lk["instance"], "status": lk["status"],
                                    "reason": lk["reason"], "suggested_id": lk.get("suggested_id", lk.get("node_id", "")),
                                    "candidates": json.dumps(lk.get("candidates", [])[:3], ensure_ascii=False), "docs": [], "evidence": evidence})
         if doc_id not in r["docs"]:
             r["docs"].append(doc_id)
-    if lk["status"] == "new_pending":
-        n = nodes.setdefault(key, {"entity_type": lk["entity_type"], "instance": lk["instance"], "docs": []})
+    if lk["status"] in ("new_pending", "new_confirmed"):
+        n = nodes.setdefault(key, {"entity_type": lk["entity_type"], "instance": lk["instance"], "status": lk["status"], "docs": []})
         if doc_id not in n["docs"]:
             n["docs"].append(doc_id)
 
@@ -310,7 +331,16 @@ def _summary(doc: dict) -> dict:
     return dict(c)
 
 
-def write_review_csv(rows: list[dict], path: Path) -> None:
+def has_judgments(path: Path) -> bool:
+    if not Path(path).exists():
+        return False
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        return any((r.get("judge") or "").strip() for r in csv.DictReader(f))
+
+
+def write_review_csv(rows: list[dict], path: Path, force: bool = False) -> None:
+    if not force and has_judgments(path):
+        raise FileExistsError(f"{path}에 사람이 판정한 내용이 있어 덮어쓰지 않았음. 먼저 link_review.py로 반영하거나 --force로만 덮어씀")
     cols = ["행", "entity_type", "instance", "status", "reason", "suggested_id", "candidates", "docs", "evidence", "judge", "judge_id", "judge_note"]
     with open(path, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, cols, lineterminator="\r\n")
@@ -324,6 +354,7 @@ def main():
     ap.add_argument("--extracted", type=Path, required=True, help="extraction_agent.py의 출력 폴더")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--semantic", action="store_true", help="bge-m3와 Claude로 의미 후보를 만든다(모델 내려받기와 API 키 필요)")
+    ap.add_argument("--force", action="store_true", help="판정이 들어 있는 entity_review.csv도 덮어쓴다")
     a = ap.parse_args()
     bb = Backbone.load()
     matcher = None
@@ -340,7 +371,7 @@ def main():
         (a.out / f"{d['doc_id']}.json").write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
     for name in ("incidents", "new_nodes", "incident_review_queue"):
         (a.out / f"{name}.json").write_text(json.dumps(res[name], ensure_ascii=False, indent=2), encoding="utf-8")
-    write_review_csv(res["entity_review_queue"], a.out / "entity_review.csv")
+    write_review_csv(res["entity_review_queue"], a.out / "entity_review.csv", force=a.force)
     print(json.dumps({"docs": len(docs), "incidents": len(res["incidents"]), "entity_review": len(res["entity_review_queue"]),
                       "new_nodes": len(res["new_nodes"]), "incident_review": len(res["incident_review_queue"])}, ensure_ascii=False))
 
