@@ -253,7 +253,9 @@ def main():
     assert ok["ontology_conformed"] and ok["quote_verified"] and ok["issues"] == []
     bad = check_triplet(triplet(relation="EXPLOITED_VULNERABILITY", target_entity_type="Vulnerability",
                                 target_entity_instance="DirtyCow", evidence_quote="지어낸 문장"), DOC)
-    assert not bad["ontology_conformed"] and not bad["quote_verified"] and any("ID 형식" in i for i in bad["issues"])
+    assert bad["ontology_conformed"] and not bad["quote_verified"] and any("ID 형식" in i for i in bad["issues"])     # 번호 없는 이름은 관계를 버리지 않고 표시만 한다
+    wrong = check_triplet(triplet(relation="EXPLOITED_VULNERABILITY"), DOC)                                          # 관계와 개체 종류가 맞지 않음
+    assert not wrong["ontology_conformed"]
     assert check_entity("RootCause", "NOT_A_SEED") and check_entity("ActorOrigin", "FORMER_INSIDER") == []
     assert check_entity("Vulnerability", "CVE-2016-5195") == [] and check_entity("Foo", "x")
     # 2) 구조화 출력 틀: 목록은 객체로 감싸야 도구 입력이 된다
