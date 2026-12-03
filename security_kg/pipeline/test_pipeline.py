@@ -313,8 +313,11 @@ def test_incident_review():
                dict(pair, judge="같음", members_a=""), dict(pair, judge="같음", judge_target="x")]
         rep2 = IR.apply_sheet(bad, IR.empty(), "T", "2026-12-03")
         assert len(rep2["problems"]) == 5, rep2["problems"]
-        ok = IR.apply_sheet([dict(unk, judge="같음", judge_target=_json.loads(unk["candidates"])[0]["incident_id"])], IR.empty(), "T", "2026-12-03")
+        cands = _json.loads(unk["candidates"])
+        d_ok = IR.empty()
+        ok = IR.apply_sheet([dict(unk, judge="같음", judge_target=cands[0]["incident_id"])], d_ok, "T", "2026-12-03")
         assert not ok["problems"] and ok["applied"]
+        assert sorted(p["decision"] for p in d_ok["pairs"]) == ["different"] * (len(cands) - 1) + ["same"], d_ok["pairs"]    # 고른 후보와 같고 나머지와는 다름
         # 결정을 바꾸면 이전 결정이 history에 남는다. 같은 판정을 다시 넣으면 변화 없음
         pair["judge"] = "다름"
         IR.apply_sheet([pair], dec, "Taegyu", "2026-12-04")

@@ -8,8 +8,8 @@ CVE나 악성코드 이름이 없는 사건(쿠팡, 레벨인피니트)은 같�
 
 표의 두 종류(`kind`):
   pair         사건 묶음 두 개. judge: `같음`(한 사건으로 합친다), `다름`(합치지 않고 다시 묻지 않는다), `판단 불가`(메모 필요)
-  unknown_org  침해 조직을 밝히지 않은 문서의 사건(예: 보안 업체 보고서). `candidates`의 이름 있는 사건들과 비교한다.
-               judge: `같음`(`judge_target`에 후보 사건 ID 하나), `다름`(후보 모두와 다름), `판단 불가`(메모 필요)
+  unknown_org  침해 조직을 밝히지 않은 문서의 사건(예: 보안 업체 보고서). `candidates`의 사건들과 비교한다.
+               judge: `같음`(`judge_target`에 후보 사건 ID 하나. 나머지 후보와는 다르다고 함께 기록됨), `다름`(후보 모두와 다름), `판단 불가`(메모 필요)
 
 결정은 사건 ID가 아니라 **언급 키**(`<문서>#<사건 이름>`)로 저장한다. 사건 ID는 실행마다 달라질 수 있기 때문이다.
 이 스크립트는 판정하지 않는다. 사람이 내린 판정을 검사하고 옮길 뿐이다.
@@ -166,10 +166,18 @@ def apply_sheet(rows: list[dict], decisions: dict, by: str, today: str | None = 
                     continue
                 targets = [(_members(by_id[t]["members"]), f"{r.get('incident_a')} | {t}")]
                 decision = "same"
+                # 한 사건은 서로 다른 두 사건과 같을 수 없으므로, 하나를 골랐으면 나머지 후보와는 다르다고 함께 기록한다
+                others = [(_members(c["members"]), f"{r.get('incident_a')} | {c['incident_id']}") for c in cands if c["incident_id"] != t]
             else:
                 targets = [(_members(c["members"]), f"{r.get('incident_a')} | {c['incident_id']}") for c in cands]
                 decision = "different"
         changed = False
+        if kind == "unknown_org" and judge == "같음":
+            for tm, via in others:
+                for x in ma:
+                    for y in tm:
+                        changed |= record(decisions, x, y, "different", by, today, note, via)
+                        rep["pairs_recorded"] += 1
         for tm, via in targets:
             for x in ma:
                 for y in tm:
