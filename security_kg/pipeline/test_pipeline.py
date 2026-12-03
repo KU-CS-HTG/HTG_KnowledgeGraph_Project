@@ -320,6 +320,105 @@ def test_incident_review():
     r = ir.resolve([m("p", ""), m("q", "쿠팡")], decisions={"pairs": [{"a": ir.mention_key(m("p", "")), "b": ir.mention_key(m("q", "")), "decision": "same"}]})
     assert len(r["incidents"]) == 1 and r["incidents"][0]["breached_org"] == "쿠팡"
 
+def test_technique_mapping():
+    """행동 → ATT&CK 후보 → 사람 판정 → 확정 집계 → 그래프 관계. 사람이 확인하기 전의 AI 제안은 확정으로 세지 않는다."""
+    import numpy as np
+    import tempfile
+    import attack_mapping as AM
+    import entity_linking as L
+    import graph_export as G
+    import technique_mapping as TM
+
+    bb = L.Backbone.load()
+    bb.link_decisions = __import__("link_decisions").empty()
+    bb.incident_decisions = __import__("incident_review").empty()
+    cat, replaced = bb.attack["techniques"], bb.attack.get("replaced_techniques")
+    def trip(rel, ttype, inst, quote="q", status="confirmed"):
+        return {"source_entity_instance": "사건 X", "source_entity_type": "Incident", "relation": rel, "target_entity_instance": inst,
+                "target_entity_type": ttype, "assertion_status": status, "evidence_quote": quote}
+    BEH = ["서명키로 위조 토큰을 만들어 인증을 통과", "웹쉘을 설치", "공격자가 협박 메일을 보냄", "근거 없는 행동"]
+    doc = {"doc_id": "A", "source_type": "official_government", "document_date": "2025-06",
+           "incident_mentions": [{"name": "사건 X", "breached_org": "쿠팡", "headline_date": "2025-06", "signals": []}],
+           "kg_extraction_triplets": [trip("USED_BEHAVIOR", "AttackBehavior", b, f"근거 {i}", "claimed" if i == 3 else "confirmed") for i, b in enumerate(BEH)]
+                                     + [trip("USED_MALWARE", "MalwareFamily", "BPFDoor")], "entities_extracted": []}
+    res = L.link_documents([doc], bb)
+    behaviors = TM.behaviors_from_docs(res["docs"])
+    assert [b["behavior"] for b in behaviors] == BEH and behaviors[3]["assertion_status"] == "claimed"
+    key = lambda i: TM.norm(BEH[i])
+    cand = lambda tid, conf="high", spec="": {"technique_id": tid, "confidence": conf, "evidence_strength": "direct", "evidence_quote": "q", **({"specific_evidence": spec} if spec else {})}
+    proposals = {"behaviors": {
+        key(0): {"behavior": BEH[0], "status": "ai_suggested", "candidates": [cand("T1606"), cand("T1550", "medium")]},
+        key(1): {"behavior": BEH[1], "status": "ai_suggested", "candidates": [cand("T1505.003"), cand("T9999")]},          # 하위 기법은 구체적 근거가 없으면 상위로, 없는 ID는 버림
+        key(2): {"behavior": BEH[2], "status": "ai_suggested", "candidates": [cand("T1657", "low")]}}}
+    records = TM.merge_records(proposals, {"behaviors": {}})
+    rows = TM.build_rows(behaviors, records, cat, replaced)
+    assert [r["candidate_id"] for r in rows] == ["T1606", "T1550", "T1505", "T1657"], [r["candidate_id"] for r in rows]   # T1505.003은 T1505로 올라가고 T9999는 빠짐
+    assert rows[0]["행"] == 2 and rows[3]["assertion_status"] == "confirmed"
+    # 사람이 확인하기 전에는 확정이 아니다
+    layer = TM.layer_for_incidents(res["docs"], records, bb.attack)
+    inc = next(iter(layer.values()))
+    forge = next(b for b in inc["behaviors"] if b["behavior"] == BEH[0])
+    assert forge["mapping_status"] == "ai_suggested" and not any(x["counted"] for x in forge["techniques"])
+    assert next(b for b in inc["behaviors"] if b["behavior"] == BEH[3])["mapping_status"] == "unmapped"
+    # 판정: 맞음 / 틀림+대체 / 맞는 기법 없음 / 판단 불가 이유 없음 / 후보 ID 오류
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d, "technique_review.csv")
+        TM.write_sheet(rows, path)
+        sheet = TM.read_sheet(path)
+        sheet[0].update(judge="맞음")                                                     # T1606
+        sheet[1].update(judge="틀림", judge_id="T1078")                                    # T1550 대신 T1078
+        sheet[2].update(judge="맞음", judge_note="웹쉘")                                    # T1505(상위로 올라간 후보)
+        sheet[3].update(judge="맞는 기법 없음")
+        import csv as _csv
+        with open(path, "w", encoding="utf-8-sig", newline="") as f:
+            w = _csv.DictWriter(f, list(sheet[0]), lineterminator="\r\n"); w.writeheader(); w.writerows(sheet)
+        try:
+            TM.write_sheet(rows, path)
+            raise AssertionError("판정이 있는 표를 덮어씀")
+        except FileExistsError:
+            pass
+        dec = {"behaviors": {}}
+        rep = TM.apply_sheet(TM.read_sheet(path), proposals, dec, cat, "Taegyu", "2026-12-03", replaced, "20.1")
+        assert not rep["problems"] and len(rep["decided"]) == 3, rep
+        d0, d1, d2 = (dec["behaviors"][key(i)] for i in (0, 1, 2))
+        assert d0["status"] == "human_confirmed" and [c["technique_id"] for c in d0["candidates"]] == ["T1606", "T1078"] and d0["reviewed_by"] == "Taegyu"
+        assert d1["status"] == "human_confirmed" and d1["candidates"][0]["technique_id"] == "T1505" and d2["status"] == "no_match"
+        bad = [dict(sheet[0], judge="판단 불가", judge_note=""), dict(sheet[1], judge="맞음", candidate_id="T9999"), dict(sheet[2], judge="아님")]
+        rep2 = TM.apply_sheet(bad, proposals, {"behaviors": {}}, cat, "T", "2026-12-03", replaced)
+        assert len(rep2["problems"]) == 3, rep2["problems"]
+        waiting = TM.apply_sheet([dict(sheet[0], judge="판단 불가", judge_note="근거 부족"), dict(sheet[1], judge="")], proposals, {"behaviors": {}}, cat, "T", "2026-12-03", replaced)
+        assert waiting["pending"] == [sheet[0]["행"]] and not waiting["decided"]
+        # 하위 기법을 사람이 확인하면 구체성의 근거가 남는다
+        sub = TM.apply_sheet([dict(sheet[2], candidate_id="T1505.003", judge="맞음")], proposals, dec2 := {"behaviors": {}}, cat, "Taegyu", "2026-12-03", replaced)
+        assert dec2["behaviors"][key(1)]["candidates"][0]["specific_evidence"].startswith("사람 확인") and not sub["problems"]
+        # 결정이 제안보다 앞서고, 확정만 확정으로 센다
+        records2 = TM.merge_records(proposals, dec)
+        layer2 = next(iter(TM.layer_for_incidents(res["docs"], records2, bb.attack).values()))
+        by = {b["behavior"]: b for b in layer2["behaviors"]}
+        assert by[BEH[0]]["mapping_status"] == "human_confirmed" and all(x["counted"] for x in by[BEH[0]]["techniques"])
+        assert by[BEH[2]]["mapping_status"] == "no_match" and by[BEH[2]]["techniques"] == []
+        # 그래프: 확정은 counted=true, 확인 전은 ai_suggested, no_match는 올리지 않음
+        proposals["behaviors"][key(3)] = {"behavior": BEH[3], "status": "ai_suggested", "candidates": [cand("T1657", "low")]}
+        g = G.build(res["docs"], res["incidents"], bb, TM.merge_records(proposals, dec))
+        me = [e for e in g.edges if e["relation"] == "MAPPED_TO_TECHNIQUE"]
+        st = {(e["source_id"].split(":", 2)[2], e["target_id"]): (e["assertion_status"], e["counted"]) for e in me}
+        assert st[(BEH[0], "Technique:T1606")] == ("human_confirmed", "true") and st[(BEH[3], "Technique:T1657")] == ("ai_suggested", "false")
+        assert not any(s == BEH[2] for s, _ in st)
+        assert any(e["relation"] == "PART_OF_TACTIC" and e["source_id"] == "Technique:T1606" for e in g.edges)       # 매핑된 기법도 전술에 이어진다
+        assert all(e["reviewed_by"] == "Taegyu" for e in me if e["assertion_status"] == "human_confirmed")
+    # Claude 제안자: 후보 목록 밖 ID는 버리고, 맞는 것이 없으면 no_match
+    class Toy:
+        def encode(self, texts):
+            v = np.array([[t.lower().count(c) for c in "abcdefghijklmnopqrstuvwxyz"] + [1.0] for t in texts], dtype=float)
+            return v / np.linalg.norm(v, axis=1, keepdims=True)
+    index = {"Technique": [("Forge Web Credentials", "T1606"), ("Use Alternate Authentication Material", "T1550")]}
+    def proposer(model_resp):
+        return TM.ClaudeProposer(L.SemanticMatcher(index, Toy(), FakeClient({}), bb.semantic_names()), FakeClient({"Mapping_Proposal_Model": model_resp}), cat)
+    ok = proposer({"status": "ai_suggested", "candidates": [cand("T1606"), cand("T1078")], "goal_tactic": ""}).propose(BEH[0], "근거")
+    assert ok["status"] == "ai_suggested" and [c["technique_id"] for c in ok["candidates"]] == ["T1606"]           # T1078은 후보 목록 밖이라 버림
+    none = proposer({"status": "ai_suggested", "candidates": [cand("T1078")], "goal_tactic": "persistence"}).propose(BEH[0], "근거")
+    assert none["status"] == "no_match" and none["candidates"] == [] and none["goal_tactic"] == "persistence"
+
 
 def main():
     # 1) 근거 문장 검사와 규칙 검사
@@ -402,6 +501,7 @@ def main():
     test_link_review()
     test_graph_export()
     test_incident_review()
+    test_technique_mapping()
     print("파이프라인 자체 시험 통과")
 
 

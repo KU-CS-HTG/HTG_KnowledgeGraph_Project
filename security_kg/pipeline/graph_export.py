@@ -24,13 +24,16 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-import entity_linking as L
-from _paths import consts
+from _paths import consts  # noqa: I001  (먼저 불러와야 상위 폴더의 모듈을 찾는다)
+
+import attack_mapping as AM  # noqa: E402
+import entity_linking as L  # noqa: E402
+import technique_mapping as TM  # noqa: E402
 
 NODE_COLS = ["node_id", "name", "status", "origin", "method", "docs", "surface_forms", "decided_by"]
 INCIDENT_COLS = ["breached_org", "needs_review", "review_reasons"]
 EDGE_COLS = ["edge_id", "source_id", "target_id", "relation", "assertion_status", "evidence_quote", "doc_id", "source_type",
-             "document_date", "quote_verified", "origin"]
+             "document_date", "quote_verified", "origin", "confidence", "counted", "reviewed_by"]
 SEP = ";"
 STATUS_RANK = {"linked": 0, "new_confirmed": 1, "new_pending": 2, "unverified_id": 3, "review": 4, "no_id": 5}
 
@@ -89,7 +92,7 @@ class Graph:
             seen.add((src, rel, dst))
             self.edges.append({"edge_id": f"backbone:{src}|{rel}|{dst}", "source_id": src, "target_id": dst, "relation": rel,
                                "assertion_status": consts.BACKBONE_DERIVED_LABEL, "evidence_quote": "", "doc_id": "", "source_type": "backbone",
-                               "document_date": "", "quote_verified": "", "origin": "backbone"})
+                               "document_date": "", "quote_verified": "", "origin": "backbone", "confidence": "", "counted": "", "reviewed_by": ""})
 
         def bnode(et, nid, name):
             return self.add_node({"entity_type": et, "instance": name, "node_id": nid, "node_name": name, "status": "linked", "method": "backbone"}, None, "backbone")
@@ -120,7 +123,30 @@ class Graph:
                         edge(key, "HAS_WEAKNESS", bnode("Weakness", c, cwe["weaknesses"][c.replace("CWE-", "")]["name"]))
 
 
-def build(docs: list[dict], incidents: list[dict], bb: L.Backbone) -> Graph:
+def add_mapping_edges(g: Graph, records: dict) -> None:
+    """행동 노드 → ATT&CK 기법 노드(`MAPPED_TO_TECHNIQUE`). 사람이 확인한 것(human_confirmed)만 확정으로 세고, AI 제안은
+    `assertion_status=ai_suggested`, `counted=false`로 구분해 올린다. 기각(human_rejected)과 맞는 기법 없음(no_match)은 올리지 않는다."""
+    by_text = TM.records_by_text(records)
+    catalog = g.bb.attack["techniques"]
+    for key, n in list(g.nodes.items()):
+        if n["label"] != "AttackBehavior":
+            continue
+        rec = next((by_text[f] for f in n["surface_forms"] if f in by_text), None)
+        if not rec:
+            continue
+        for i, t in enumerate(AM.effective_techniques(rec, catalog, replaced=g.bb.attack.get("replaced_techniques"))):
+            if t.get("stale"):
+                g.skip("ATT&CK 갱신으로 목록에서 사라진 기법", f"{n['name'][:30]}: {t['id']}")
+                continue
+            tkey = g.add_node({"entity_type": "Technique", "instance": t["name"], "node_id": t["id"], "node_name": t["name"], "status": "linked",
+                               "method": "backbone"}, None, "backbone")
+            g.edges.append({"edge_id": f"mapping:{key}|{t['id']}", "source_id": key, "target_id": tkey, "relation": "MAPPED_TO_TECHNIQUE",
+                            "assertion_status": t["label"], "evidence_quote": " ".join((t.get("evidence_quote") or "").split()), "doc_id": ";".join(sorted(n["docs"])),
+                            "source_type": "", "document_date": "", "quote_verified": "", "origin": "mapping", "confidence": t.get("confidence") or "",
+                            "counted": str(bool(t["counted"])).lower(), "reviewed_by": t.get("reviewed_by") or ""})
+
+
+def build(docs: list[dict], incidents: list[dict], bb: L.Backbone, records: dict | None = None) -> Graph:
     g = Graph(bb)
     inc_info = {i["incident_id"]: i for i in incidents}
     for d in docs:
@@ -136,13 +162,15 @@ def build(docs: list[dict], incidents: list[dict], bb: L.Backbone) -> Graph:
             g.edges.append({"edge_id": f"{d['doc_id']}#{idx}", "source_id": a, "target_id": b, "relation": t["relation"],
                             "assertion_status": t["assertion_status"], "evidence_quote": " ".join(t.get("evidence_quote", "").split()),
                             "doc_id": d["doc_id"], "source_type": d.get("source_type", ""), "document_date": d.get("document_date", ""),
-                            "quote_verified": str(bool(t.get("quote_verified"))).lower(), "origin": "document"})
+                            "quote_verified": str(bool(t.get("quote_verified"))).lower(), "origin": "document", "confidence": "", "counted": "", "reviewed_by": ""})
     for key, n in g.nodes.items():                                     # 사건 노드에 사건 해소 결과를 붙인다
         if n["label"] == "Incident" and n["status"] == "linked":
             info = inc_info.get(key.split(":", 1)[1], {})
             n["breached_org"] = info.get("breached_org", "")
             n["needs_review"] = str(bool(info.get("needs_review"))).lower()
             n["review_reasons"] = SEP.join(info.get("review_reasons", []))
+    if records:
+        add_mapping_edges(g, records)
     g.add_backbone_edges()
     return g
 
@@ -205,7 +233,8 @@ def cypher(labels: list[str], rels: dict) -> str:
                   f"MERGE (a)-[r:{rb} {{edge_id: row.edge_id}}]->(b)",
                   "SET r.assertion_status = row.assertion_status, r.evidence_quote = row.evidence_quote, r.doc_id = row.doc_id,",
                   "    r.source_type = row.source_type, r.document_date = row.document_date,",
-                  "    r.quote_verified = (row.quote_verified = 'true'), r.origin = row.origin;", ""]
+                  "    r.quote_verified = (row.quote_verified = 'true'), r.origin = row.origin,",
+                  "    r.confidence = row.confidence, r.counted = (row.counted = 'true'), r.reviewed_by = row.reviewed_by;", ""]
     return "\n".join(lines)
 
 
@@ -216,7 +245,8 @@ def main():
     a = ap.parse_args()
     docs = [json.load(open(p, encoding="utf-8")) for p in sorted(a.linked.glob("*.json")) if "doc_id" in json.load(open(p, encoding="utf-8"))]
     incidents = json.load(open(a.linked / "incidents.json", encoding="utf-8"))
-    rep = write(build(docs, incidents, L.Backbone.load()), a.out)
+    records = TM.merge_records(TM.load_json(TM.PROPOSALS, {"behaviors": {}}), TM.load_json(TM.DECISIONS, {"behaviors": {}}))
+    rep = write(build(docs, incidents, L.Backbone.load(), records), a.out)
     print(json.dumps({k: rep[k] for k in ("nodes", "edges", "nodes_by_status", "skipped_edges")}, ensure_ascii=False))
 
 
