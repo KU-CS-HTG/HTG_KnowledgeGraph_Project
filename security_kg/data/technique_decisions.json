@@ -463,6 +463,39 @@
           "note": ""
         }
       ]
+    },
+    "삽입 코드가 url을 정수 배열로 숨기고 script 태그로 insightjs.com의 l.js를 불러오며 실패하면 .org로 우회": {
+      "behavior": "삽입 코드가 URL을 정수 배열로 숨기고 script 태그로 insightjs.com의 l.js를 불러오며 실패하면 .org로 우회",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1027",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "The injected code hides the URL in an integer array",
+          "note": ""
+        }
+      ]
+    },
+    "만료된 도메인 insightjs.com을 다시 등록해 로더 서버로 사용": {
+      "behavior": "만료된 도메인 insightjs.com을 다시 등록해 로더 서버로 사용",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1583.001",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "so it was registered again after it lapsed",
+          "note": "",
+          "specific_evidence": "registered again after it lapsed"
+        }
+      ]
     }
   }
 }
