@@ -51,6 +51,25 @@ python pipeline/link_review.py --sheet <출력 폴더>/entity_review.csv --by Ta
 
 문제가 있는 행(없는 ID, 이유 없는 `제외`, 닫힌 목록에 `새 노드` 등)은 반영하지 않고 이유를 알려 준다. 나머지 행은 반영된다.
 
+## 사건 확인 도구 (`incident_review.py`)
+
+`incident_resolution`은 조직, 시기, 공유 신호(CVE, 악성코드, 행위자 이름)가 모두 맞을 때만 사건을 합치고 나머지는 확인 대기열로 보낸다(정밀도 우선). CVE나 악성코드 이름이 없는 사건(쿠팡, 레벨인피니트)은 같은 사건이어도 갈라지므로 사람이 한 번 판정한다.
+
+```
+entity_linking.py → incident_review.csv → 사람이 judge 채움 → incident_review.py → data/incident_decisions.json → entity_linking.py 다시 실행
+```
+
+- 표의 `kind`: `pair`(사건 묶음 두 개: `같음`이면 합치고 `다름`이면 합치지 않고 다시 묻지 않음), `unknown_org`(침해 조직을 밝히지 않은 문서의 사건. 이름 있는 사건과 쌍마다 묻지 않고 한 줄로 모음. `같음`이면 `judge_target`에 후보 사건 ID 하나, `다름`이면 후보 모두와 다름). `판단 불가`는 `judge_note`가 필요하고 결정을 기록하지 않는다.
+- 결정은 사건 ID가 아니라 **언급 키**(`<문서>#<사건 이름>`)의 쌍으로 `data/incident_decisions.json`에 저장된다. 사건 ID는 실행마다 달라질 수 있기 때문이다. 같은 쌍의 결정을 바꾸면 이전 결정이 `history`에 남는다.
+- 오류가 하나라도 있으면 아무것도 저장하지 않는다(사건 결정은 한 번에 반영). 판정이 들어 있는 `incident_review.csv`는 `entity_linking.py`가 덮어쓰지 않는다(`--force`로만).
+- 같다고 한 언급의 묶음은 조직이 적힌 첫 언급의 조직을 쓴다.
+- 금융권처럼 한 캠페인에 속한 여러 조직의 사건은 합치는 것이 아니라 `Campaign`에 속하게 하는 것이 맞다. 이 도구는 합치기(`같음`)와 분리(`다름`)만 한다. 캠페인 소속은 추출 단계의 `PART_OF_CAMPAIGN`이다.
+
+```bash
+python pipeline/incident_review.py --sheet <출력 폴더>/incident_review.csv --by Taegyu --dry-run   # 검사만
+python pipeline/incident_review.py --sheet <출력 폴더>/incident_review.csv --by Taegyu             # 반영
+```
+
 ## 그래프 내보내기 (`graph_export.py`)
 
 ```bash

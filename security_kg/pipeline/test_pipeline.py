@@ -29,6 +29,8 @@ def test_entity_linking():
     import entity_linking as L
 
     bb = L.Backbone.load()
+    bb.link_decisions = __import__("link_decisions").empty()               # 실제 data/의 사람 결정에 시험이 좌우되지 않게 한다
+    bb.incident_decisions = __import__("incident_review").empty()
     ln = lambda t, i, **kw: L.link_entity(t, i, bb, **kw)
     # 정확한 ID: 형식이 맞아도 우리 목록에 없으면 연결하지 않고 표시한다
     assert ln("Vulnerability", "CVE-2016-5195")["status"] == "linked"
@@ -116,6 +118,7 @@ def test_link_review():
 
     bb = L.Backbone.load()
     bb.link_decisions = LD.empty()
+    bb.incident_decisions = __import__("incident_review").empty()
     def trip(rel, ttype, inst, etype2=None):
         return {"source_entity_instance": "사건 X", "source_entity_type": "Incident", "relation": rel, "target_entity_instance": inst,
                 "target_entity_type": ttype, "assertion_status": "confirmed", "evidence_quote": "q"}
@@ -192,6 +195,7 @@ def test_graph_export():
 
     bb = L.Backbone.load()
     bb.link_decisions = LD.empty()
+    bb.incident_decisions = __import__("incident_review").empty()
     LD.record(bb.link_decisions, "MalwareFamily", "가짜 도구", "exclude", "", "", "T", "2026-12-03", "악성코드가 아님")
     LD.record(bb.link_decisions, "MalwareFamily", "새 도구", "new", "", "", "T", "2026-12-03")
     def trip(rel, ttype, inst, quote="q", status="confirmed"):
@@ -244,6 +248,77 @@ def test_graph_export():
         assert "REQUIRE n.node_id IS UNIQUE" in cy and "file:///nodes_Incident.csv" in cy and "MERGE (a)-[r:HAS_ROOT_CAUSE {edge_id: row.edge_id}]->(b)" in cy
         assert "n.breached_org = row.breached_org" in cy and rep["edges_by_origin"]["backbone"] == len(bb_edges)
         assert rep["skipped_edges"]["사람이 제외한 개체에 걸린 관계"] == 2
+
+def test_incident_review():
+    """합치지 못한 사건을 사람이 판정하면 사건 해소에 반영된다. 판정은 사건 ID가 아니라 언급 키로 저장된다."""
+    import json as _json
+    import tempfile
+    import entity_linking as L
+    import incident_review as IR
+    import incident_resolution as ir
+
+    bb = L.Backbone.load()
+    bb.link_decisions = __import__("link_decisions").empty()
+    bb.incident_decisions = IR.empty()
+    def doc(doc_id, name, org, date, sig=()):
+        return {"doc_id": doc_id, "source_type": "media", "document_date": date,
+                "incident_mentions": [{"name": name, "breached_org": org, "headline_date": date, "signals": list(sig)}],
+                "kg_extraction_triplets": [], "entities_extracted": []}
+    docs = [doc("A", "쿠팡 침해사고", "쿠팡", "2025-11"), doc("B", "쿠팡 개인정보 유출", "쿠팡", "2025-11-20"),
+            doc("C", "금융권 캠페인", "", "2026-10"), doc("D", "SK 유출", "SK텔레콤", "2025-04")]
+    res = L.link_documents(docs, bb)
+    assert len(res["incidents"]) == 4 and res["incident_review_queue"], res["incidents"]
+    rows = res["incident_review_rows"]
+    kinds = sorted(r["kind"] for r in rows)
+    assert kinds == ["pair", "unknown_org"], kinds                                   # 조직 미상 사건은 쌍마다 묻지 않고 한 줄
+    unk = next(r for r in rows if r["kind"] == "unknown_org")
+    assert len(_json.loads(unk["candidates"])) == 3 and unk["행"] in (2, 3)
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d, "incident_review.csv")
+        IR.write_sheet(rows, path)
+        sheet = IR.read_sheet(path)
+        pair = next(r for r in sheet if r["kind"] == "pair")
+        unk = next(r for r in sheet if r["kind"] == "unknown_org")
+        pair["judge"] = "같음"
+        unk["judge"] = "다름"
+        with open(path, "w", encoding="utf-8-sig", newline="") as f:
+            w = __import__("csv").DictWriter(f, list(sheet[0]), lineterminator="\r\n"); w.writeheader(); w.writerows(sheet)
+        try:
+            IR.write_sheet(rows, path)
+            raise AssertionError("판정이 있는 표를 덮어씀")
+        except FileExistsError:
+            pass
+        dec = IR.empty()
+        rep = IR.apply_sheet(sheet, dec, "Taegyu", "2026-12-03")
+        assert not rep["problems"] and len(rep["applied"]) == 2 and rep["pairs_recorded"] == 1 + 3, rep
+        assert {p["decision"] for p in dec["pairs"]} == {"same", "different"} and all("#" in p["a"] for p in dec["pairs"])
+        # 반영 후 다시 연결하면 같은 조직의 두 언급은 한 사건이 되고, 조직 미상 사건은 더 묻지 않는다
+        bb.incident_decisions = dec
+        res2 = L.link_documents(docs, bb)
+        assert len(res2["incidents"]) == 3 and not res2["incident_review_queue"] and not res2["incident_review_rows"], res2["incident_review_queue"]
+        coup = next(i for i in res2["incidents"] if i["breached_org"] == "쿠팡")
+        assert sorted(coup["doc_ids"]) == ["A", "B"]
+        # 판정 오류는 반영하지 않고 이유를 알려 준다
+        bad = [dict(unk, judge="같음", judge_target="없는 사건"), dict(pair, judge="맞음"), dict(pair, judge="판단 불가", judge_note=""),
+               dict(pair, judge="같음", members_a=""), dict(pair, judge="같음", judge_target="x")]
+        rep2 = IR.apply_sheet(bad, IR.empty(), "T", "2026-12-03")
+        assert len(rep2["problems"]) == 5, rep2["problems"]
+        ok = IR.apply_sheet([dict(unk, judge="같음", judge_target=_json.loads(unk["candidates"])[0]["incident_id"])], IR.empty(), "T", "2026-12-03")
+        assert not ok["problems"] and ok["applied"]
+        # 결정을 바꾸면 이전 결정이 history에 남는다. 같은 판정을 다시 넣으면 변화 없음
+        pair["judge"] = "다름"
+        IR.apply_sheet([pair], dec, "Taegyu", "2026-12-04")
+        assert dec["history"] and dec["history"][0]["replaced"]["decision"] == "same"
+        assert IR.apply_sheet([pair], dec, "Taegyu", "2026-12-04")["unchanged"] == [pair["행"]]
+        bb.incident_decisions = dec
+        assert len(L.link_documents(docs, bb)["incidents"]) == 4                  # 다름으로 바꾸면 다시 갈라진다
+        # 결정 파일 저장과 읽기
+        IR.save(dec, Path(d, "dec.json"))
+        assert IR.load(Path(d, "dec.json")) == dec
+    # 조직이 적힌 언급이 하나라도 있으면 묶음의 조직으로 쓴다
+    m = lambda i, org: {"mention_id": i, "doc_id": i, "name": i, "breached_org": org, "headline_date": "2025-01", "attack_span": None, "signals": ["x"]}
+    r = ir.resolve([m("p", ""), m("q", "쿠팡")], decisions={"pairs": [{"a": ir.mention_key(m("p", "")), "b": ir.mention_key(m("q", "")), "decision": "same"}]})
+    assert len(r["incidents"]) == 1 and r["incidents"][0]["breached_org"] == "쿠팡"
 
 
 def main():
@@ -326,6 +401,7 @@ def main():
     test_entity_linking()
     test_link_review()
     test_graph_export()
+    test_incident_review()
     print("파이프라인 자체 시험 통과")
 
 
