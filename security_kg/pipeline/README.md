@@ -60,7 +60,7 @@ python pipeline/link_review.py --sheet <출력 폴더>/entity_review.csv --by Ta
 ```
 
 - **제안(AI):** `ClaudeProposer`(임베딩으로 후보 15개를 뽑고 Claude가 그 안에서 고름, 목록 밖 ID는 버림, API 키 필요) 또는 Claude Code 세션이 같은 형식으로 쓴다(`proposed_by`에 기록). 지금 파일은 세션이 제안한 것이다. 제안은 `ai_suggested`이며 **확정으로 세지 않는다**(`MAPPING_REQUIRES_HUMAN_CONFIRMATION`).
-- **검토표:** 후보마다 한 줄. `judge`: `맞음`, `틀림`(`judge_id`로 대체 기법 지정 가능), `맞는 기법 없음`(그 행동은 no_match), `판단 불가`(`judge_note` 필수, 계속 대기). 행동의 모든 줄이 정해져야 결정이 되고, 오류가 있으면 아무것도 저장하지 않는다. 판정이 들어 있는 표는 덮어쓰지 않는다.
+- **검토표:** 후보마다 한 줄. `judge`: `맞음`, `틀림`(`judge_id`로 대체 기법 지정 가능), `맞는 기법 없음`(그 행동은 no_match), `판단 불가`(`judge_note` 필수, 계속 대기). 행동의 모든 줄이 정해져야 결정이 되고, 오류가 있는 행동은 건너뛰고(이유를 알려 줌) 나머지 행동은 저장한다. 판정이 들어 있는 표는 덮어쓰지 않는다.
 - **하위 기법:** 구체적인 근거(`specific_evidence`)가 없는 하위 기법 후보는 상위 기법으로 올려서 보여 준다(D7). 사람이 하위 기법을 `맞음`으로 확인하면 그 확인이 구체성의 근거로 기록된다.
 - **보고서:** `technique_layer.md`에 사건별로 행동, 후보와 확정 여부, 문서가 직접 쓴 기법(documented), 악성코드에서 뼈대 유도한 기법(backbone_derived), 전술별 집계를 보여 준다.
 - **그래프:** `graph_export.py`가 `AttackBehavior -[MAPPED_TO_TECHNIQUE]-> Technique` 관계를 만든다. 사람이 확인한 것은 `assertion_status=human_confirmed`, `counted=true`, `reviewed_by`가 붙고, AI 제안은 `ai_suggested`, `counted=false`로 구분해서 올린다. 기각과 no_match는 올리지 않는다. 매핑된 기법도 전술(`PART_OF_TACTIC`)에 이어진다.

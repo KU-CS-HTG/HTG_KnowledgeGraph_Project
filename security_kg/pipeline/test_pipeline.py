@@ -48,6 +48,8 @@ def test_entity_linking():
     assert ln("RootCause", "서명키를 폐기하지 않음")["status"] == "new_pending"               # 의미 후보 단계가 없으면 새 노드 대기
     assert ln("ThreatActor", "김수키")["node_id"] == "G0094" and ln("ThreatActor", "Lazarus")["node_id"] == "G0032"
     assert ln("ThreatActor", "처음 보는 그룹")["status"] == "new_pending"
+    na = ln("ThreatActor", "처음 보는 그룹")
+    assert isinstance(na["candidates"], list)                                  # 대기열 만들기에서 슬라이스할 수 있는 목록이어야 한다
     assert ln("MalwareFamily", "BPFDoor")["node_id"] == "S1161"
     assert ln("Organization", "Coupang")["node_id"] == "쿠팡" and ln("Organization", "어떤 회사")["status"] == "new_pending"
     assert ln("AttackBehavior", "서명키로 토큰을 위조")["status"] == "new_pending"
@@ -102,6 +104,14 @@ def test_entity_linking():
     assert ("Weakness", "CWE-99999") in q and q[("Weakness", "CWE-99999")]["docs"] == ["A", "B", "C"]      # 같은 항목은 한 줄로 모아 문서만 나열
     assert ("Vulnerability", "DirtyCow") in q
     assert {n["instance"] for n in res["new_nodes"]} == {"알 수 없는 행동"}
+    # 새 행위자 이름(후보가 출처별 사전으로 오는 종류)도 확인 대기열 만들기를 지난다
+    actor_doc = {"doc_id": "Z", "source_type": "security_vendor", "document_date": "2026-10",
+                 "incident_mentions": [{"name": "사건 Z", "breached_org": "", "headline_date": "2026-10", "signals": []}],
+                 "kg_extraction_triplets": [{"source_entity_instance": "사건 Z", "source_entity_type": "Incident", "relation": "ATTRIBUTED_TO",
+                                             "target_entity_instance": "TAG-217", "target_entity_type": "ThreatActor", "assertion_status": "confirmed",
+                                             "evidence_quote": "tracked as TAG-217"}], "entities_extracted": []}
+    ares = L.link_documents([actor_doc], bb)
+    assert [(r["entity_type"], r["instance"], r["status"]) for r in ares["entity_review_queue"]] == [("ThreatActor", "TAG-217", "new_pending")]
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         L.write_review_csv(res["entity_review_queue"], Path(d, "q.csv"))
