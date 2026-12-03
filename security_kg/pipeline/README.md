@@ -51,6 +51,27 @@ python pipeline/link_review.py --sheet <출력 폴더>/entity_review.csv --by Ta
 
 문제가 있는 행(없는 ID, 이유 없는 `제외`, 닫힌 목록에 `새 노드` 등)은 반영하지 않고 이유를 알려 준다. 나머지 행은 반영된다.
 
+## 기법 매핑 (`technique_mapping.py`, 결정 D5~D8)
+
+서술형 행동(`AttackBehavior`)을 ATT&CK 기법에 잇는 단계다. 검증과 집계는 기존 `attack_mapping.py`가 하고, 이 파일은 파이프라인에 잇는다.
+
+```
+연결된 문서 → 행동 모으기 → AI가 후보 제안(data/technique_proposals.json) → technique_review.csv → 사람이 judge → data/technique_decisions.json → 기법 층 보고서와 그래프
+```
+
+- **제안(AI):** `ClaudeProposer`(임베딩으로 후보 15개를 뽑고 Claude가 그 안에서 고름, 목록 밖 ID는 버림, API 키 필요) 또는 Claude Code 세션이 같은 형식으로 쓴다(`proposed_by`에 기록). 지금 파일은 세션이 제안한 것이다. 제안은 `ai_suggested`이며 **확정으로 세지 않는다**(`MAPPING_REQUIRES_HUMAN_CONFIRMATION`).
+- **검토표:** 후보마다 한 줄. `judge`: `맞음`, `틀림`(`judge_id`로 대체 기법 지정 가능), `맞는 기법 없음`(그 행동은 no_match), `판단 불가`(`judge_note` 필수, 계속 대기). 행동의 모든 줄이 정해져야 결정이 되고, 오류가 있으면 아무것도 저장하지 않는다. 판정이 들어 있는 표는 덮어쓰지 않는다.
+- **하위 기법:** 구체적인 근거(`specific_evidence`)가 없는 하위 기법 후보는 상위 기법으로 올려서 보여 준다(D7). 사람이 하위 기법을 `맞음`으로 확인하면 그 확인이 구체성의 근거로 기록된다.
+- **보고서:** `technique_layer.md`에 사건별로 행동, 후보와 확정 여부, 문서가 직접 쓴 기법(documented), 악성코드에서 뼈대 유도한 기법(backbone_derived), 전술별 집계를 보여 준다.
+- **그래프:** `graph_export.py`가 `AttackBehavior -[MAPPED_TO_TECHNIQUE]-> Technique` 관계를 만든다. 사람이 확인한 것은 `assertion_status=human_confirmed`, `counted=true`, `reviewed_by`가 붙고, AI 제안은 `ai_suggested`, `counted=false`로 구분해서 올린다. 기각과 no_match는 올리지 않는다. 매핑된 기법도 전술(`PART_OF_TACTIC`)에 이어진다.
+
+```bash
+python pipeline/technique_mapping.py --linked <entity_linking 출력 폴더> --out <폴더>              # 검토표와 기법 층 보고서
+python pipeline/technique_mapping.py --apply <검토표> --by Taegyu [--dry-run]                    # 판정 반영
+```
+
+**한계:** 실제 `ClaudeProposer`는 실행해 본 적이 없다(가짜 응답으로만 시험). 현재 제안 30개 행동, 46개 후보는 세션이 제안한 것이고 사람이 확인하지 않았다.
+
 ## 사건 확인 도구 (`incident_review.py`)
 
 `incident_resolution`은 조직, 시기, 공유 신호(CVE, 악성코드, 행위자 이름)가 모두 맞을 때만 사건을 합치고 나머지는 확인 대기열로 보낸다(정밀도 우선). CVE나 악성코드 이름이 없는 사건(쿠팡, 레벨인피니트)은 같은 사건이어도 갈라지므로 사람이 한 번 판정한다.
@@ -78,7 +99,7 @@ python pipeline/graph_export.py --linked <entity_linking 출력 폴더> --out <�
 
 - 출력: `nodes_<종류>.csv`, `edges_<관계>.csv`, `load.cypher`(MERGE라서 다시 실행해도 중복되지 않음), `graph_report.json`(개수, 상태별 노드, 건너뛴 관계와 이유).
 - 노드 키는 `<종류>:<노드 ID>`(새 노드는 `<종류>:NEW:<이름>`). 모든 노드에 `:Entity` 라벨과 종류 라벨이 붙고, `status`(`linked`, `new_confirmed`, `new_pending`, `review`, `unverified_id`, `no_id`)와 `origin`(`backbone` 또는 `document`)이 속성이다. 확정된 것만 보려면 질의에서 `status`로 거른다.
-- 관계마다 `assertion_status`(확정, 주장, 추정), `evidence_quote`, `doc_id`, `source_type`, `document_date`, `quote_verified`가 붙는다. 같은 관계가 여러 문서에 있으면 문서마다 따로 둔다(`edge_id` = `<문서>#<순번>`).
+- 관계마다 `assertion_status`(확정, 주장, 추정), `evidence_quote`, `doc_id`, `source_type`, `document_date`, `quote_verified`가 붙는다. 기법 매핑 관계(`MAPPED_TO_TECHNIQUE`)는 `confidence`, `counted`, `reviewed_by`도 가진다. 같은 관계가 여러 문서에 있으면 문서마다 따로 둔다(`edge_id` = `<문서>#<순번>`).
 - 빠지는 것: 사람이 `제외`한 개체와 그 개체에 걸린 관계, `ontology_conformed`가 거짓인 관계. 이유별 개수는 `graph_report.json`의 `skipped_edges`.
 - 뼈대에서 유도한 관계(기법 → 전술 `PART_OF_TACTIC`, 악성코드 → 기법 `USES_TECHNIQUE`, CVE → CWE `HAS_WEAKNESS`)는 **연결된(`linked`) 노드에 대해서만** 만들고 `origin=backbone`, `assertion_status=backbone_derived`로 구분한다(결정 D8).
 
@@ -134,7 +155,7 @@ MATCH (i:Incident)-[r:HAS_ROOT_CAUSE]->(c:RootCause) RETURN i.name, c.name, r.as
 ## 남은 일 (5~6단계와 보강)
 1. ~~`entity_linking.py` 대체~~ 완료(위). 사람 판정 반영은 완료(위 "사람 판정 반영").
 2. ~~그래프 적재 코드~~ 파일로 내보내기까지 완료(위). 실제 Neo4j 적재와 질의는 로컬에서 확인해야 한다. 뼈대 전체(CVE 1,805건, ATT&CK 전체 등)를 노드로 올리는 것은 하지 않았고, 문서에서 연결된 노드와 그에서 유도한 관계만 만든다.
-3. 기법 매핑 단계(`attack_mapping.py`)를 추출 뒤에 연결.
+3. ~~기법 매핑 단계~~ 연결 완료(위 "기법 매핑"). 사람 판정 대기.
 4. 실제 문서 22건으로 소규모 실행, 정답표 28행과 대조. 문서와 키가 필요하다.
 
 ## 알아 둘 점
