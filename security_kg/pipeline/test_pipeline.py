@@ -182,6 +182,69 @@ def test_link_review():
         n = {x["instance"]: x["status"] for x in L.link_documents([doc], bb)["new_nodes"]}
         assert n["슬리버"] == "new_confirmed"
 
+def test_graph_export():
+    """연결 결과 → 노드와 관계 CSV, Neo4j 질의 파일. 제외된 개체와 규칙에 어긋난 관계는 빠지고, 뼈대에서 유도한 관계는 표시된다."""
+    import csv as _csv
+    import tempfile
+    import entity_linking as L
+    import graph_export as G
+    import link_decisions as LD
+
+    bb = L.Backbone.load()
+    bb.link_decisions = LD.empty()
+    LD.record(bb.link_decisions, "MalwareFamily", "가짜 도구", "exclude", "", "", "T", "2026-12-03", "악성코드가 아님")
+    LD.record(bb.link_decisions, "MalwareFamily", "새 도구", "new", "", "", "T", "2026-12-03")
+    def trip(rel, ttype, inst, quote="q", status="confirmed"):
+        return {"source_entity_instance": "사건 X", "source_entity_type": "Incident", "relation": rel, "target_entity_instance": inst,
+                "target_entity_type": ttype, "assertion_status": status, "evidence_quote": quote}
+    def doc(doc_id, extra=()):
+        d = {"doc_id": doc_id, "source_type": "media", "document_date": "2025-06",
+             "incident_mentions": [{"name": "사건 X", "breached_org": "SK텔레콤", "headline_date": "2025-06", "signals": []}],
+             "kg_extraction_triplets": [trip("EXPLOITED_VULNERABILITY", "Vulnerability", "CVE-2016-5195"),
+                                        trip("USED_TECHNIQUE", "Technique", "T1505.003"),
+                                        trip("USED_MALWARE", "MalwareFamily", "BPFDoor"),
+                                        trip("USED_MALWARE", "MalwareFamily", "새 도구"),
+                                        trip("USED_MALWARE", "MalwareFamily", "가짜 도구"),
+                                        trip("HAS_ROOT_CAUSE", "RootCause", "WEAK_ACCESS_CONTROL", "여러   줄\n근거", "claimed"),
+                                        *extra],
+             "entities_extracted": []}
+        return d
+    bad = trip("USED_BEHAVIOR", "RootCause", "WEAK_ACCESS_CONTROL")                  # 허용되지 않은 관계 조합
+    docs = L.link_documents([doc("A"), doc("B", [bad])], bb)
+    for d in docs["docs"]:                                                            # check_triplet이 붙이는 표시를 시험용으로 직접 붙인다
+        for tt in d["kg_extraction_triplets"]:
+            tt["ontology_conformed"] = tt["relation"] != "USED_BEHAVIOR"
+            tt["quote_verified"] = True
+    g = G.build(docs["docs"], docs["incidents"], bb)
+    rel = lambda r: [e for e in g.edges if e["relation"] == r]
+    assert len(rel("USED_MALWARE")) == 4                                              # 문서 A, B에서 각각 BPFDoor와 새 도구. 같은 관계도 문서마다 따로 둔다
+    assert {e["doc_id"] for e in rel("USED_MALWARE")} == {"A", "B"} and not rel("USED_BEHAVIOR")
+    assert g.skipped["사람이 제외한 개체에 걸린 관계"] == 2 and g.skipped["관계가 온톨로지에 맞지 않음"] == 1
+    assert not any("가짜 도구" in k for k in g.nodes)                                  # 제외된 개체는 노드가 되지 않는다
+    assert g.nodes["MalwareFamily:NEW:새 도구"]["status"] == "new_confirmed" and g.nodes["MalwareFamily:NEW:새 도구"]["docs"] == {"A", "B"}
+    inc = [k for k, n in g.nodes.items() if n["label"] == "Incident"]
+    assert len(inc) == 1 and g.nodes[inc[0]]["breached_org"] == "SK텔레콤" and g.nodes[inc[0]]["needs_review"] == "false"
+    # 뼈대에서 유도한 관계: 구분 표시, 연결된 노드에만
+    bb_edges = {(e["source_id"], e["relation"], e["target_id"]) for e in g.edges if e["origin"] == "backbone"}
+    assert ("Technique:T1505.003", "PART_OF_TACTIC", "Tactic:persistence") in bb_edges
+    assert any(s == "MalwareFamily:S1161" and r == "USES_TECHNIQUE" for s, r, _ in bb_edges)
+    assert any(s == "Vulnerability:CVE-2016-5195" and r == "HAS_WEAKNESS" for s, r, _ in bb_edges)
+    assert not any(s.startswith("MalwareFamily:NEW") for s, _, _ in bb_edges)
+    assert all(e["assertion_status"] == "backbone_derived" for e in g.edges if e["origin"] == "backbone")
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d)
+        (out / "nodes_Old.csv").write_text("x")                                        # 이전 실행의 파일은 지워진다
+        rep = G.write(g, out)
+        assert not (out / "nodes_Old.csv").exists() and (out / "load.cypher").exists()
+        rows = list(_csv.DictReader(open(out / "edges_HAS_ROOT_CAUSE.csv", encoding="utf-8")))
+        assert len(rows) == 2 and rows[0]["evidence_quote"] == "여러 줄 근거" and rows[0]["assertion_status"] == "claimed"
+        inc_rows = list(_csv.DictReader(open(out / "nodes_Incident.csv", encoding="utf-8")))
+        assert inc_rows[0]["breached_org"] == "SK텔레콤"
+        cy = (out / "load.cypher").read_text(encoding="utf-8")
+        assert "REQUIRE n.node_id IS UNIQUE" in cy and "file:///nodes_Incident.csv" in cy and "MERGE (a)-[r:HAS_ROOT_CAUSE {edge_id: row.edge_id}]->(b)" in cy
+        assert "n.breached_org = row.breached_org" in cy and rep["edges_by_origin"]["backbone"] == len(bb_edges)
+        assert rep["skipped_edges"]["사람이 제외한 개체에 걸린 관계"] == 2
+
 
 def main():
     # 1) 근거 문장 검사와 규칙 검사
@@ -260,6 +323,7 @@ def main():
     assert len(E.build_index()["ThreatActor"]) > 178, "별칭이 색인에 들어가지 않음"
     test_entity_linking()
     test_link_review()
+    test_graph_export()
     print("파이프라인 자체 시험 통과")
 
 

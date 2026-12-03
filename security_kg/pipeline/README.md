@@ -16,7 +16,7 @@ LLM은 Gemini에서 **Claude**로 바꿨다. 모델은 `llm.py`에서만 부른�
 | `find_papers.py`, `parse_pdfs_olmocr.py` | `doc_text.py` | pdf(pdftotext), hwpx, html, txt, md에서 본문 추출. `.hwp`는 미지원 |
 | `entity_linking.py` (1,568줄, 모든 종류를 임베딩 0.8로 합치고 애매하면 LLM) | `entity_linking.py` | 종류마다 다른 규칙(아래 "개체 연결 규칙"). 임계값 자동 합치기 없음. Neo4j 세션 없이 파일만 읽고 쓴다 |
 | `create_embeddings.py` | `embedding_eval.build_index` + `SemanticMatcher` | 색인을 실행 때 만든다(약 1분, CPU). 저장 파일은 아직 없음 |
-| `kg_create/` | **아직 안 함** | 아래 "남은 일" |
+| `kg_create/neo4j_v2.py` (그래프에 직접 적재) | `graph_export.py` | 파일로 먼저 내보낸다: 노드 CSV, 관계 CSV, Neo4j용 `load.cypher`. 실제 Neo4j에 넣어 본 적은 없다 |
 | `validation_agent.py`, `evaluation_agent.py`, `evidence_validation_agent.py` | **아직 안 함** | 같은 `llm.py`로 옮길 예정. 근거 문장 검사로 일부 대체 가능한지 먼저 본다 |
 
 ## 실행
@@ -50,6 +50,29 @@ python pipeline/link_review.py --sheet <출력 폴더>/entity_review.csv --by Ta
 ```
 
 문제가 있는 행(없는 ID, 이유 없는 `제외`, 닫힌 목록에 `새 노드` 등)은 반영하지 않고 이유를 알려 준다. 나머지 행은 반영된다.
+
+## 그래프 내보내기 (`graph_export.py`)
+
+```bash
+python pipeline/graph_export.py --linked <entity_linking 출력 폴더> --out <내보낼 폴더>
+```
+
+- 출력: `nodes_<종류>.csv`, `edges_<관계>.csv`, `load.cypher`(MERGE라서 다시 실행해도 중복되지 않음), `graph_report.json`(개수, 상태별 노드, 건너뛴 관계와 이유).
+- 노드 키는 `<종류>:<노드 ID>`(새 노드는 `<종류>:NEW:<이름>`). 모든 노드에 `:Entity` 라벨과 종류 라벨이 붙고, `status`(`linked`, `new_confirmed`, `new_pending`, `review`, `unverified_id`, `no_id`)와 `origin`(`backbone` 또는 `document`)이 속성이다. 확정된 것만 보려면 질의에서 `status`로 거른다.
+- 관계마다 `assertion_status`(확정, 주장, 추정), `evidence_quote`, `doc_id`, `source_type`, `document_date`, `quote_verified`가 붙는다. 같은 관계가 여러 문서에 있으면 문서마다 따로 둔다(`edge_id` = `<문서>#<순번>`).
+- 빠지는 것: 사람이 `제외`한 개체와 그 개체에 걸린 관계, `ontology_conformed`가 거짓인 관계. 이유별 개수는 `graph_report.json`의 `skipped_edges`.
+- 뼈대에서 유도한 관계(기법 → 전술 `PART_OF_TACTIC`, 악성코드 → 기법 `USES_TECHNIQUE`, CVE → CWE `HAS_WEAKNESS`)는 **연결된(`linked`) 노드에 대해서만** 만들고 `origin=backbone`, `assertion_status=backbone_derived`로 구분한다(결정 D8).
+
+로컬 Neo4j에 넣는 법: `nodes_*.csv`, `edges_*.csv`를 Neo4j의 `import` 폴더에 복사하고 `load.cypher`를 실행한다(Neo4j Browser에 붙여 넣거나 `cypher-shell -f load.cypher`). 확인 질의 예:
+
+```cypher
+// 사건별 (c) 악성코드와 확정 구분
+MATCH (i:Incident)-[r:USED_MALWARE]->(m:MalwareFamily) RETURN i.name, m.name, r.assertion_status, r.doc_id ORDER BY i.name;
+// 사건별 (b) 근본 원인
+MATCH (i:Incident)-[r:HAS_ROOT_CAUSE]->(c:RootCause) RETURN i.name, c.name, r.assertion_status, r.source_type;
+```
+
+**이 코드는 실제 Neo4j에 실행해 본 적이 없다.** CSV와 Cypher 문장이 만들어지는 것까지만 시험했다. 질의 예도 같다.
 
 ## 임베딩 모델 시험 결과 (BAAI/bge-m3, 2026-11-27)
 
@@ -91,7 +114,7 @@ python pipeline/link_review.py --sheet <출력 폴더>/entity_review.csv --by Ta
 
 ## 남은 일 (5~6단계와 보강)
 1. ~~`entity_linking.py` 대체~~ 완료(위). 사람 판정 반영은 완료(위 "사람 판정 반영").
-2. 그래프 적재 코드(`neo4j_v2.py` 대체)와 뼈대 노드 생성.
+2. ~~그래프 적재 코드~~ 파일로 내보내기까지 완료(위). 실제 Neo4j 적재와 질의는 로컬에서 확인해야 한다. 뼈대 전체(CVE 1,805건, ATT&CK 전체 등)를 노드로 올리는 것은 하지 않았고, 문서에서 연결된 노드와 그에서 유도한 관계만 만든다.
 3. 기법 매핑 단계(`attack_mapping.py`)를 추출 뒤에 연결.
 4. 실제 문서 22건으로 소규모 실행, 정답표 28행과 대조. 문서와 키가 필요하다.
 
