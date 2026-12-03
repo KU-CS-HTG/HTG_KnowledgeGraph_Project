@@ -28,6 +28,7 @@ from pydantic import BaseModel
 from _paths import ROOT, consts  # noqa: I001  (먼저 불러와야 상위 폴더의 모듈을 찾는다)
 
 import actors  # noqa: E402
+import incident_review as IR  # noqa: E402
 import link_decisions as LD  # noqa: E402
 import incident_resolution as ir  # noqa: E402
 
@@ -93,9 +94,11 @@ class SemanticMatcher:
 
 # ── 뼈대 ─────────────────────────────────────────────────────────────────────
 class Backbone:
-    def __init__(self, attack: dict, cwe: dict, kev: dict, misp: dict, decisions: dict | None = None, link_decisions: dict | None = None):
+    def __init__(self, attack: dict, cwe: dict, kev: dict, misp: dict, decisions: dict | None = None, link_decisions: dict | None = None,
+                 incident_decisions: dict | None = None):
         self.attack, self.cwe, self.kev, self.misp = attack, cwe, kev, misp
         self.link_decisions = link_decisions or LD.empty()           # 사람이 개체 연결에 내린 결정(link_review.py가 만든다)
+        self.incident_decisions = incident_decisions or IR.empty()   # 사람이 사건 묶기에 내린 결정(incident_review.py가 만든다)
         self.decisions = decisions or actors.empty_decisions()
         self.actor_idx = actors.build_index(attack, misp)
         self.software_idx = actors.build_software_index(attack)
@@ -113,7 +116,7 @@ class Backbone:
         d = data_dir or ROOT / "data"
         load = lambda n: json.load(open(d / n, encoding="utf-8"))
         return cls(load("attack_catalog.json"), load("cwe_catalog.json"), load("kev.json"), load("misp_threat_actors.json"),
-                   load("actor_decisions.json"), LD.load(d / "link_decisions.json"))
+                   load("actor_decisions.json"), LD.load(d / "link_decisions.json"), IR.load(d / "incident_decisions.json"))
 
     def semantic_names(self) -> dict:
         names = {tid: t["name"] for tid, t in self.attack["techniques"].items()}
@@ -271,7 +274,7 @@ def _mentions(docs: list[dict]) -> list[dict]:
 def link_documents(docs: list[dict], bb: Backbone, matcher: SemanticMatcher | None = None) -> dict:
     """추출 JSON 목록 → 연결 결과. 사건은 문서 전체를 보고 먼저 정하고, 나머지 개체는 문서별로 잇는다."""
     mentions = _mentions(docs)
-    res = ir.resolve(mentions) if mentions else {"incidents": [], "mention_to_incident": {}, "review_queue": [], "review_pairs": []}
+    res = ir.resolve(mentions, decisions=bb.incident_decisions) if mentions else {"incidents": [], "mention_to_incident": {}, "review_queue": [], "review_pairs": []}
     for inc in res["incidents"]:                      # 문서가 침해 조직을 밝히지 않은 사건(예: 보안 업체 보고서)은 이름 있는 사건에 합치지 않고 사람이 본다
         if inc["breached_org"] == "unknown-org":
             inc["needs_review"] = True
@@ -301,6 +304,7 @@ def link_documents(docs: list[dict], bb: Backbone, matcher: SemanticMatcher | No
         out["link_summary"] = _summary(out)
         linked_docs.append(out)
     return {"docs": linked_docs, "incidents": res["incidents"], "incident_review_queue": res["review_queue"],
+            "incident_review_rows": IR.build_rows(res, mentions) if mentions else [],
             "entity_review_queue": sorted(queue.values(), key=lambda r: (r["entity_type"], r["instance"])),
             "new_nodes": sorted(nodes.values(), key=lambda n: (n["entity_type"], n["instance"]))}
 
@@ -372,6 +376,7 @@ def main():
     for name in ("incidents", "new_nodes", "incident_review_queue"):
         (a.out / f"{name}.json").write_text(json.dumps(res[name], ensure_ascii=False, indent=2), encoding="utf-8")
     write_review_csv(res["entity_review_queue"], a.out / "entity_review.csv", force=a.force)
+    IR.write_sheet(res["incident_review_rows"], a.out / "incident_review.csv", force=a.force)
     print(json.dumps({"docs": len(docs), "incidents": len(res["incidents"]), "entity_review": len(res["entity_review_queue"]),
                       "new_nodes": len(res["new_nodes"]), "incident_review": len(res["incident_review_queue"])}, ensure_ascii=False))
 

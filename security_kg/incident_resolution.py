@@ -165,9 +165,26 @@ def effective_headlines(members: list[dict]) -> list[tuple[date, date]]:
     return keep
 
 
-def resolve(mentions: list[dict], alias_seed: dict | None = None, cfg: dict | None = None, sim_fn=name_similarity) -> dict:
+def mention_key(m: dict) -> str:
+    """언급을 실행마다 같은 이름으로 가리키는 키(문서, 사건 이름). mention_id는 순번이라 문서가 늘면 달라질 수 있다."""
+    return f"{m.get('doc_id', '')}#{re.sub(chr(92) + 's+', ' ', str(m.get('name', ''))).strip().casefold()}"
+
+
+def forced_pairs(decisions: dict | None) -> dict:
+    """사람이 정한 두 언급의 관계 {frozenset({키, 키}): 'same' | 'different'}. 나중 결정이 앞선 결정을 덮는다."""
+    out = {}
+    for d in (decisions or {}).get("pairs", []):
+        out[frozenset((d["a"], d["b"]))] = d["decision"]
+    return out
+
+
+def resolve(mentions: list[dict], alias_seed: dict | None = None, cfg: dict | None = None, sim_fn=name_similarity,
+            decisions: dict | None = None) -> dict:
+    """decisions: 사람이 정한 언급 쌍(`data/incident_decisions.json`). 같다고 한 쌍은 합치고 다르다고 한 쌍은 합치지 않으며,
+    둘 다 확인 대기열에 올리지 않는다."""
     cfg = cfg or consts.INCIDENT_RESOLUTION
     idx = build_alias_index(alias_seed)
+    forced = forced_pairs(decisions)
     ids = [m["mention_id"] for m in mentions]
     by_id = {m["mention_id"]: m for m in mentions}
     parent = {i: i for i in ids}
@@ -181,7 +198,11 @@ def resolve(mentions: list[dict], alias_seed: dict | None = None, cfg: dict | No
     decisions = {}
     for i, a in enumerate(mentions):
         for b in mentions[i + 1:]:
-            decision, reasons = compare(a, b, idx, cfg, sim_fn)
+            human = forced.get(frozenset((mention_key(a), mention_key(b))))
+            if human:
+                decision, reasons = ("merge" if human == "same" else "separate"), [f"human_decision_{human}"]
+            else:
+                decision, reasons = compare(a, b, idx, cfg, sim_fn)
             decisions[(a["mention_id"], b["mention_id"])] = (decision, reasons)
             if decision == "merge":
                 parent[find(a["mention_id"])] = find(b["mention_id"])
@@ -194,7 +215,8 @@ def resolve(mentions: list[dict], alias_seed: dict | None = None, cfg: dict | No
     review_pairs = [{"a": a, "b": b, "reasons": r} for (a, b), (d, r) in decisions.items() if d == "review"]
     for members in sorted(clusters.values(), key=lambda ms: ms[0]):
         reasons = []
-        org = canonical_org(by_id[members[0]].get("breached_org"), idx) or "unknown-org"
+        org = next((canonical_org(by_id[m].get("breached_org"), idx) for m in members if (by_id[m].get("breached_org") or "").strip()),
+                   None) or "unknown-org"                    # 묶음에서 조직이 적힌 첫 언급을 쓴다
         starts = effective_headlines([by_id[m] for m in members])
         # 연쇄 합치기로 시간 폭이 커졌거나, 묶음 안에 '다른 사건'으로 판정된 쌍이 있으면 확인
         if starts and (max(s[1] for s in starts) - min(s[0] for s in starts)).days > cfg["different_after_days"]:
