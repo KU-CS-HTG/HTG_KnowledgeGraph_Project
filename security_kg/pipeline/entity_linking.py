@@ -243,9 +243,19 @@ def _link_id_entity(etype: str, inst: str, pat: str, bb: Backbone, matcher) -> d
     return _link("no_id", etype, inst, reason="name_only_no_id_in_document")      # Vulnerability: 'DirtyCow'처럼 번호 없이 이름만
 
 
+def _flat_actor_candidates(c: dict) -> list[dict]:
+    """`actors.plan_actor`의 후보(출처별 사전)를 다른 종류와 같은 목록 모양으로 편다."""
+    out = []
+    for src in ("attack", "misp", "software"):
+        for h in c.get(src, []):
+            out.append({"id": h.get("id", ""), "name": h.get("name", ""), "source": src})
+    out += [{"id": g if isinstance(g, str) else g.get("id", ""), "name": "", "source": "possible_attack_group"} for g in c.get("possible_attack_groups", [])]
+    return out
+
+
 def _link_actor(inst: str, bb: Backbone, doc_id: str | None) -> dict:
     plan = actors.plan_actor(inst, bb.actor_idx, bb.attack, consts.ACTOR_ALIAS_SEED, doc_id=doc_id, decisions=bb.decisions)
-    cands = plan["candidates"]
+    cands = _flat_actor_candidates(plan["candidates"])
     if plan["action"] == "link":
         g = bb.attack["groups"][plan["link_to"]]
         return _link("linked", "ThreatActor", inst, plan["reason"], plan["link_to"], g["name"])
