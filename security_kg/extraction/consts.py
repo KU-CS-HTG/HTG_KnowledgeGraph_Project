@@ -661,6 +661,9 @@ ATTACK_MAPPING_RULES = [
     "If only the attacker's goal is clear, say so and give the tactic; do not guess a technique.",
     "If ATT&CK has no matching technique, answer no_match. Never force a match.",
     "Candidates must come from the provided ATT&CK catalogue. Never invent an ID or a name.",
+    # 사람 판정(2026-12, 59줄 중 19줄이 틀림)에서 드러난 두 가지 실수를 막는 규칙
+    "A tool or capability that was only prepared or tested is not an executed technique. Map the preparation, not what the tool could do.",
+    "Do not assume details the document does not state (where a credential was stored, which channel carried the data). If the evidence only shows the result, lower the confidence.",
 ]
 
 
