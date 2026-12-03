@@ -42,4 +42,6 @@ def check_triplet(t: dict, document: str) -> dict:
     verified = quote_in_document(t.get("evidence_quote", ""), document)
     if not verified:
         issues.append("근거 문장이 원문에서 발견되지 않음")
-    return {**t, "ontology_conformed": not [i for i in issues if "근거" not in i], "quote_verified": verified, "issues": issues}
+    # ID 형식이 아닌 이름(예: 'DirtyCow')은 규칙 위반이 아니라 연결 문제다: 관계는 유지하고 연결 단계가 `no_id`로 사람에게 보낸다
+    structural = [i for i in issues if "근거" not in i and "ID 형식" not in i]
+    return {**t, "ontology_conformed": not structural, "quote_verified": verified, "issues": issues}
