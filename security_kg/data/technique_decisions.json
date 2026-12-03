@@ -1,1 +1,468 @@
-{"behaviors": {}}
+{
+  "behaviors": {
+    "재직 당시 관리하던 이용자 인증시스템의 서명키를 탈취": {
+      "behavior": "재직 당시 관리하던 이용자 인증시스템의 서명키를 탈취",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_rejected",
+      "candidates": [
+        {
+          "technique_id": "T1552"
+        }
+      ]
+    },
+    "탈취한 서명키로 전자 출입증(인증 토큰)을 위·변조해 정상 로그인 없이 인증체계를 통과": {
+      "behavior": "탈취한 서명키로 전자 출입증(인증 토큰)을 위·변조해 정상 로그인 없이 인증체계를 통과",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1606",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "탈취한 후 이를 활용해 전자 출입증을 위·변조하여 쿠팡 인증체계를 통과하였습니다",
+          "note": ""
+        },
+        {
+          "technique_id": "T1550",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "탈취한 후 이를 활용해 전자 출입증을 위·변조하여 쿠팡 인증체계를 통과하였습니다",
+          "note": ""
+        }
+      ]
+    },
+    "위·변조한 전자 출입증으로 인증체계를 통과해 본격 공격 전 사전 테스트를 진행": {
+      "behavior": "위·변조한 전자 출입증으로 인증체계를 통과해 본격 공격 전 사전 테스트를 진행",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1550",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "정상적인 로그인 절차 없이 쿠팡 인증체계를 통과하면서 본격적인 공",
+          "note": ""
+        }
+      ]
+    },
+    "자동화된 웹크롤링 공격 도구로 이용자 정보를 대규모 유출(2,313개 ip 사용)": {
+      "behavior": "자동화된 웹크롤링 공격 도구로 이용자 정보를 대규모 유출(2,313개 IP 사용)",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1119",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "자동화된 웹크롤링 공격 도구를 이용하여 대규모 정보를 유출하였습니다",
+          "note": ""
+        }
+      ]
+    },
+    "정보 수집 및 외부 서버 전송이 가능한 공격 스크립트를 작성": {
+      "behavior": "정보 수집 및 외부 서버 전송이 가능한 공격 스크립트를 작성",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1587",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "공격자가 정보 수집 및 외부 서버 전송이 가능한 공격 스크립트를 작성한 것을 확인하였습니다",
+          "note": ""
+        }
+      ]
+    },
+    "이전에 탈취한 인증 서명키와 회원번호로 대체 인증토큰을 생성": {
+      "behavior": "이전에 탈취한 인증 서명키와 회원번호로 대체 인증토큰을 생성",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1606",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "탈취한 인증 서명키와 회원번호를 이용하여 대체 인증토큰을 생성하였고",
+          "note": ""
+        }
+      ]
+    },
+    "95개 계정으로 회원정보 수정·배송지 관리 페이지에 유출 테스트를 수행(2025-01-25)": {
+      "behavior": "95개 계정으로 회원정보 수정·배송지 관리 페이지에 유출 테스트를 수행(2025-01-25)",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_rejected",
+      "candidates": [
+        {
+          "technique_id": "T1550"
+        }
+      ]
+    },
+    "회원번호를 순차적으로 증가시키며 다수의 위조 인증토큰을 생성해 배송지 관리 페이지에 약 1억 4,800만 회 접근(2025-04-14~06-25)": {
+      "behavior": "회원번호를 순차적으로 증가시키며 다수의 위조 인증토큰을 생성해 배송지 관리 페이지에 약 1억 4,800만 회 접근(2025-04-14~06-25)",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1606",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "회원번호를 순차적으로 증가시키며",
+          "note": ""
+        },
+        {
+          "technique_id": "T1119",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "회원번호를 순차적으로 증가시키며",
+          "note": ""
+        }
+      ]
+    },
+    "유출한 정보를 조합해 회원별 프로필을 재구성하고 협박 메일을 발송": {
+      "behavior": "유출한 정보를 조합해 회원별 프로필을 재구성하고 협박 메일을 발송",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1657",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "유출한 정보를 조합하여 회원별 프로필을 재구성하였고",
+          "note": ""
+        }
+      ]
+    },
+    "artex 인스턴스의 llm 백엔드로 deepseek v4.1-flash를 쓰고 glm-5.3, grok 4.6을 보조로 사용": {
+      "behavior": "ARTEX 인스턴스의 LLM 백엔드로 DeepSeek v4.1-flash를 쓰고 GLM-5.3, Grok 4.6을 보조로 사용",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1588.007",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "The ARTEX instance used DeepSeek v4.1-flash as the primary LLM backend, and",
+          "note": "",
+          "specific_evidence": "ARTEX instance used DeepSeek v4.1-flash as the primary LLM backend"
+        }
+      ]
+    },
+    "두 서버 구조(홍콩 ip는 주 인프라, 38.244.50[.]120은 artex 인스턴스)로 운영": {
+      "behavior": "두 서버 구조(홍콩 IP는 주 인프라, 38.244.50[.]120은 ARTEX 인스턴스)로 운영",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "no_match",
+      "candidates": []
+    },
+    "여러 프록시 ip를 거쳐 artex 관련 활동을 수행": {
+      "behavior": "여러 프록시 IP를 거쳐 ARTEX 관련 활동을 수행",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1090",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "Analysis of Claude Code sessions showed the threat actor also used the following proxy",
+          "note": ""
+        }
+      ]
+    },
+    "공식 cdn의 javascript 파일 4개에 공격자 코드를 넣어 변조(2026-09-27)": {
+      "behavior": "공식 CDN의 JavaScript 파일 4개에 공격자 코드를 넣어 변조(2026-09-27)",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1195",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "four official JavaScript files on Level Infinite's CDN contained attacker code",
+          "note": ""
+        }
+      ]
+    },
+    "l.js가 런처의 js 브리지(srv_downloadfile)로 analytics.insightjs.com에서 페이로드(insight.bundle)를 내려받음": {
+      "behavior": "l.js가 런처의 JS 브리지(Srv_DownloadFile)로 analytics.insightjs.com에서 페이로드(insight.bundle)를 내려받음",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1105",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "l.js calls the launcher's own JS bridge ( Srv_DownloadFile ) to fetch:",
+          "note": ""
+        }
+      ]
+    },
+    "원격 제어 에이전트로 임의 명령 실행, 파일 읽기, 스크린샷 수행": {
+      "behavior": "원격 제어 에이전트로 임의 명령 실행, 파일 읽기, 스크린샷 수행",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1219",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "the attacker could run any command on your machine, read any file and take screenshots",
+          "note": ""
+        },
+        {
+          "technique_id": "T1113",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "the attacker could run any command on your machine, read any file and take screenshots",
+          "note": ""
+        },
+        {
+          "technique_id": "T1005",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "the attacker could run any command on your machine, read any file and take screenshots",
+          "note": ""
+        },
+        {
+          "technique_id": "T1059",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "the attacker could run any command on your machine, read any file and take screenshots",
+          "note": ""
+        }
+      ]
+    },
+    "브라우저 데이터베이스(사이트, 사용자 이름, 암호화된 값)와 키를 수집해 서버로 전송": {
+      "behavior": "브라우저 데이터베이스(사이트, 사용자 이름, 암호화된 값)와 키를 수집해 서버로 전송",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1555.003",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "browserscan sends the rows of the browser databases (site, user name or cookie name, encrypted value) and the keys",
+          "note": "",
+          "specific_evidence": "browser databases (site, user name or cookie name, encrypted value)"
+        }
+      ]
+    },
+    "chrome이 로드하도록 사용자 레지스트리에 dll을 등록해 런처가 닫힌 뒤에도 유지": {
+      "behavior": "Chrome이 로드하도록 사용자 레지스트리에 DLL을 등록해 런처가 닫힌 뒤에도 유지",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1112",
+          "confidence": "medium",
+          "evidence_strength": "direct",
+          "evidence_quote": "a DLL registered in the user's registry so that Chrome loads it",
+          "note": ""
+        }
+      ]
+    },
+    "시스템 관리망의 서버a에 접속해 원격제어·백도어 기능이 있는 악성코드(crossc2)를 설치(2021-08-06)": {
+      "behavior": "시스템 관리망의 서버A에 접속해 원격제어·백도어 기능이 있는 악성코드(CrossC2)를 설치(2021-08-06)",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1219",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "원격제어, 백도어 기능 등이 포함된 악성코드(CrossC2)를 ’21.8.6일에 설치*하였다",
+          "note": ""
+        },
+        {
+          "technique_id": "T1105",
+          "confidence": "low",
+          "evidence_strength": "inferred",
+          "evidence_quote": "원격제어, 백도어 기능 등이 포함된 악성코드(CrossC2)를 ’21.8.6일에 설치*하였다",
+          "note": ""
+        }
+      ]
+    },
+    "서버a에 평문으로 저장된 계정정보(id, 비밀번호)로 시스템 관리망 내 다른 서버에 접속": {
+      "behavior": "서버A에 평문으로 저장된 계정정보(ID, 비밀번호)로 시스템 관리망 내 다른 서버에 접속",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1078",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "공격자는 동 계정정보를 활용해 시스템 관리망 내 타 서버(B)에 접속한 것으로 추정*된다",
+          "note": ""
+        }
+      ]
+    },
+    "서버b에 평문으로 저장된 계정정보로 음성통화인증 관리서버에 접속(2021-12-24)하고 bpfdoor를 설치": {
+      "behavior": "서버B에 평문으로 저장된 계정정보로 음성통화인증 관리서버에 접속(2021-12-24)하고 BPFDoor를 설치",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1078",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "공격자는 동 계정정보를 활용하여 음성통화인증 관리서버에 접속(’21.12.24) 후, 음성통화인증 관리서버 및 음성통화인증에 BPFDoor를 설치하였다",
+          "note": ""
+        }
+      ]
+    },
+    "시스템 관리망을 통해 고객 관리망 서버에 접속하고 웹쉘과 bpfdoor를 설치(2022-06)": {
+      "behavior": "시스템 관리망을 통해 고객 관리망 서버에 접속하고 웹쉘과 BPFDoor를 설치(2022-06)",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1505.003",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "공격자는 시스템 관리망을 통해 고객 관리망 내 서버에 접속한 것으로 추정*되며",
+          "note": "",
+          "specific_evidence": "웹쉘"
+        }
+      ]
+    },
+    "초기 침투에서 확보한 계정정보로 시스템 관리망 내 여러 서버에 추가로 악성코드를 설치(2023-11~2025-04)": {
+      "behavior": "초기 침투에서 확보한 계정정보로 시스템 관리망 내 여러 서버에 추가로 악성코드를 설치(2023-11~2025-04)",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1078",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "초기 침투과정에서 확보한 계정 정보*를 활용하여 시스템 관리망 내 여러 서버에 추가로 악성코드를 설치하였다",
+          "note": ""
+        }
+      ]
+    },
+    "음성통화인증 서버 3대의 유심정보(9.82gb)를 시스템 관리망의 서버c를 거쳐 외부로 유출(2025-04-18)": {
+      "behavior": "음성통화인증 서버 3대의 유심정보(9.82GB)를 시스템 관리망의 서버C를 거쳐 외부로 유출(2025-04-18)",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_rejected",
+      "candidates": [
+        {
+          "technique_id": "T1041"
+        }
+      ]
+    },
+    "인터넷과 연결된 관리망 서버에 접근해 원격제어 프로그램을 설치하고 평문 계정정보를 획득(2021-08-06)": {
+      "behavior": "인터넷과 연결된 관리망 서버에 접근해 원격제어 프로그램을 설치하고 평문 계정정보를 획득(2021-08-06)",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1219",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "접근하여 원격제어 프로그램을 설치하였고",
+          "note": ""
+        }
+      ]
+    },
+    "획득한 계정으로 코어망 서버에 접속하고 dirtycow로 관리자 권한을 얻어 hss db에 bpfdoor를 설치": {
+      "behavior": "획득한 계정으로 코어망 서버에 접속하고 DirtyCow로 관리자 권한을 얻어 HSS DB에 BPFDoor를 설치",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1078",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "해커는 획득한 계정을 이용하여 코어망 서버에 접속하였고",
+          "note": ""
+        },
+        {
+          "technique_id": "T1068",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "해커는 획득한 계정을 이용하여 코어망 서버에 접속하였고",
+          "note": ""
+        }
+      ]
+    },
+    "icas 서버 2대에 접근해 같은 os 취약점으로 관리자 권한을 얻고 bpfdoor 등에 감염(2022-06-15)": {
+      "behavior": "ICAS 서버 2대에 접근해 같은 OS 취약점으로 관리자 권한을 얻고 BPFDoor 등에 감염(2022-06-15)",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1068",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "해커는 ICAS 내 2대 서버에 접근하여",
+          "note": ""
+        }
+      ]
+    },
+    "설치된 악성프로그램으로 외부에서 hss db에 명령어를 입력해 개인정보를 조회·추출·압축해 외부로 유출(2025-04-18)": {
+      "behavior": "설치된 악성프로그램으로 외부에서 HSS DB에 명령어를 입력해 개인정보를 조회·추출·압축해 외부로 유출(2025-04-18)",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-03",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1560",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "이미 설치된 악성프로그램을 이용해",
+          "note": ""
+        }
+      ]
+    }
+  }
+}

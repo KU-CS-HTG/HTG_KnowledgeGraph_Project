@@ -284,9 +284,9 @@ def main():
         if not a.by:
             ap.error("--apply에는 --by가 필요함")
         rep = apply_sheet(read_sheet(a.apply), proposals, decisions, attack["techniques"], a.by, replaced=attack.get("replaced_techniques"), attack_version=version)
-        if not a.dry_run and not rep["problems"]:
+        if not a.dry_run and rep["decided"]:                        # 행동마다 독립이므로 문제 없는 행동은 저장하고 문제 있는 행동만 건너뛴다
             save_json(decisions, DECISIONS)
-        print(json.dumps({**rep, "saved": not a.dry_run and not rep["problems"]}, ensure_ascii=False, indent=1))
+        print(json.dumps({**rep, "saved": not a.dry_run and bool(rep["decided"])}, ensure_ascii=False, indent=1))
         raise SystemExit(1 if rep["problems"] else 0)
     if not (a.linked and a.out):
         ap.error("--linked와 --out이 필요함")
