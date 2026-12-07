@@ -16,6 +16,20 @@
       "not_covered": "구두 답변이 다룬 범위는 262의 구분 여부뿐이다. 시드에 번호를 올릴지, 사건별로 연결할지는 답하지 않았거나 확인하지 못했다.",
       "applied": "partial",
       "applied_note": "SKT-01의 사건 단위 관계(EXPLOITED_WEAKNESS)로 CWE-256, CWE-262를 추출해 그래프에 넣었다(2026-12-07). CWE 대응표(ROOT_CAUSE_CWE_MAP)와 정답표 AK-S03의 후보 표기는 바꾸지 않았다. CWE-262 연결은 이 구두 의견에 기대고 있다."
+    },
+    {
+      "opinion_id": "EX-002",
+      "expert": "(답변자 이름 미기재)",
+      "role": "전문가(서면 답변을 사용자가 전달)",
+      "topic": "CREDENTIAL_OR_KEY_MISMANAGEMENT 시드의 CWE-798, CWE-324",
+      "question": "1) CWE-798을 시드 대응에서 빼도 되는가 2) CWE-324를 빼도 되는가(정의를 넓게 해석해도 되는가) 3) 쿠팡 서명키 미폐기에 맞는 CWE가 있는가 4) 시드 분리 전에 1~3을 먼저 처리해도 되는가",
+      "answer": "1) 뺀다. 구체적 번호를 시드에 달면 붙는 모든 사건에 하드코딩 주장이 따라간다. 사건별로 연결할 때는 비밀번호는 CWE-259, 암호키는 CWE-321을 먼저 쓰고 구분이 안 될 때만 798. 2) 뺀다. 324는 만료 키 사용이고 쿠팡은 미폐기라 다른 실패이며, 정의를 넓히는 해석은 권하지 않는다. 사건별로 만료 후 사용이 확인될 때만 연결. 3) 정확히 대응하는 CWE가 없어 '대응 없음'이 맞다(324, 1469, 299, 320, 613 기각). 검토 일자, 기준 버전, 기각 사유, 재검토 조건을 함께 기록. 4) 처리해도 된다. 분리 후에 해도 같은 결과이며, 시드 분리를 오히려 뒷받침한다.",
+      "channel": "서면(사용자가 붙여 넣음)",
+      "received_on": "2026-12-07",
+      "relayed_by": "프로젝트 사용자(전달자 이름 미기재)",
+      "unverified_in_answer": "CWE-798 페이지 머리말은 ALLOWED이고 비고는 ALLOWED-WITH-REVIEW라 어긋난다는 서술은 5.0 파일에서 재현되지 않았다(파일에는 Usage가 Allowed-with-Review 하나). 답변은 '이전 서면 권고'를 볼 수 없다고 했다. CWE-672, 522, 312는 원문 확인 없이 후보로만 언급됨.",
+      "applied": true,
+      "applied_note": "extraction/consts.py의 ROOT_CAUSE_CWE_MAP에서 CREDENTIAL_OR_KEY_MISMANAGEMENT를 fit none, cwe_verified 빈 목록으로 바꾸고 ROOT_CAUSE_CWE_MAPPING_USAGE에서 CWE-798, 324를 뺐다. README의 두 표를 같이 고쳤다. 시드 분리는 하지 않았다(다음 개정 안건)."
     }
   ]
 }

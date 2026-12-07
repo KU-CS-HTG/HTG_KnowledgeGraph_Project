@@ -362,9 +362,13 @@ ROOT_CAUSE_CWE_MAP = {
                 "운영 조직이 이미 공개된 패치를 적용하지 않은 것은 정확히 대응하는 CWE가 없다(패치 운영은 절차 문제).",
     },
     "CREDENTIAL_OR_KEY_MISMANAGEMENT": {
-        "fit": "partial", "cwe_verified": ["CWE-798", "CWE-324"], "cwe_unverified": [],
-        "note": "CWE-798은 코드에 박힌 자격 증명이라 '퇴사자 키 미폐기'와는 다르고, CWE-324(만료된 키 사용)가 키 수명주기에 더 가깝다. "
-                "키 관리 그룹(CWE-320)은 폐기된 그룹이라 대응 대상이 아니다(멤버 약점인 324, 798을 쓴다).",
+        "fit": "none", "cwe_verified": [], "cwe_unverified": [],
+        "note": "시드에 CWE를 달지 않는다(전문가 검토 EX-002, 2026-12-07). 이 시드는 자격 증명·키 관리 실패라는 넓은 분류라서, 구체적 번호를 달면 붙는 모든 사건에 그 주장이 따라간다. "
+                "CWE-798(하드코딩된 자격 증명)은 두 사건 문서에 하드코딩이 없어 뺐다. 사건별로 연결한다면 비밀번호는 CWE-259, 암호키는 CWE-321을 먼저 쓰고 구분이 안 될 때만 798을 쓴다. "
+                "CWE-324(만료된 키 사용)는 쿠팡의 '퇴사자 키 미폐기'와 정의가 다르다. 만료 후 사용이 문서에서 확인될 때만 사건별로 연결한다. "
+                "쿠팡의 키 미폐기에 정확히 대응하는 CWE는 찾지 못했다(검토하고 기각한 후보: CWE-324, 1469, 299, 613(폐기), 그룹 320). "
+                "CWE-672(324의 상위, Allowed-with-Review)는 범위가 넓어 검토하지 않았다. 재검토 조건: CWE 새 버전, 또는 문서에 새 서술이 나올 때. "
+                "SK텔레콤의 평문 저장(CWE-256)과 비밀번호 미설정(CWE-262)은 시드가 아니라 사건별 EXPLOITED_WEAKNESS로 연결했다. 시드 분리는 다음 개정에서 검토한다.",
     },
     "INSUFFICIENT_ENCRYPTION": {
         "fit": "close", "cwe_verified": ["CWE-311", "CWE-327", "CWE-326"], "cwe_unverified": [],
@@ -409,7 +413,7 @@ ROOT_CAUSE_CWE_MAP = {
 # CWE 5.0 파일(2026-10-28)에서 확인한 MITRE의 매핑 사용 구분. cwe_catalog.py가 같은 값을 파일에서 읽는다.
 # Allowed / Allowed-with-Review / Discouraged(더 구체적인 하위 항목을 쓰라는 뜻) / Prohibited(그룹, 폐기 등)
 ROOT_CAUSE_CWE_MAPPING_USAGE = {
-    "CWE-1395": "Allowed-with-Review", "CWE-1104": "Allowed", "CWE-798": "Allowed-with-Review", "CWE-324": "Allowed",
+    "CWE-1395": "Allowed-with-Review", "CWE-1104": "Allowed",
     "CWE-311": "Discouraged", "CWE-326": "Allowed-with-Review", "CWE-327": "Allowed-with-Review",
     "CWE-284": "Discouraged", "CWE-862": "Allowed-with-Review", "CWE-863": "Allowed-with-Review", "CWE-306": "Allowed",
     "CWE-778": "Allowed", "CWE-1357": "Allowed-with-Review", "CWE-1188": "Allowed",

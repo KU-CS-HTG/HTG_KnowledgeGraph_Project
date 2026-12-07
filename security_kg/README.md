@@ -236,7 +236,7 @@ CISA의 매핑 지침은 모든 행동이 ATT&CK에 있는 것은 아니라고 �
 | RootCause | 대응 | CWE (MITRE 매핑 구분) |
 | --- | --- | --- |
 | `UNPATCHED_KNOWN_VULNERABILITY` | partial | CWE-1395 (Allowed-with-Review), CWE-1104 (Allowed) |
-| `CREDENTIAL_OR_KEY_MISMANAGEMENT` | partial | CWE-798 (Allowed-with-Review), CWE-324 (Allowed) |
+| `CREDENTIAL_OR_KEY_MISMANAGEMENT` | none | - (사건별로 연결, 전문가 검토 EX-002) |
 | `INSUFFICIENT_ENCRYPTION` | close | CWE-311 (Discouraged), CWE-327 (Allowed-with-Review), CWE-326 (Allowed-with-Review) |
 | `WEAK_ACCESS_CONTROL` | close | CWE-284 (Discouraged), CWE-862 (Allowed-with-Review), CWE-863 (Allowed-with-Review), CWE-306 (Allowed) |
 | `INSUFFICIENT_MONITORING_DETECTION` | partial | CWE-778 (Allowed) |
@@ -308,7 +308,7 @@ CISA의 매핑 지침은 모든 행동이 ATT&CK에 있는 것은 아니라고 �
 | RootCause | CWE | NIST CSF 2.0 | SP 800-53 통제 | 부분 적합(참고) |
 | --- | --- | --- | --- | --- |
 | `UNPATCHED_KNOWN_VULNERABILITY` | CWE-1395, CWE-1104 | PR.PS-02 | SI-2, CM-3 | ID.RA-01, ID.RA-05, RA-5 |
-| `CREDENTIAL_OR_KEY_MISMANAGEMENT` | CWE-798, CWE-324 | PR.AA-01 | IA-5 | - |
+| `CREDENTIAL_OR_KEY_MISMANAGEMENT` | - | PR.AA-01 | IA-5 | - |
 | `INSUFFICIENT_ENCRYPTION` | CWE-311, CWE-327, CWE-326 | PR.DS-01, PR.DS-02 | SC-8, SC-13, SC-28 | - |
 | `WEAK_ACCESS_CONTROL` | CWE-284, CWE-862, CWE-863, CWE-306 | PR.AA-03, PR.AA-05, PR.IR-01 | AC-2, AC-3, AC-6 | - |
 | `INSUFFICIENT_MONITORING_DETECTION` | CWE-778 | DE.CM, DE.AE | - | - |
