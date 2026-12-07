@@ -7,7 +7,7 @@ AK-L05,레벨인피니트,c,answered,변조된 스크립트를 통해 이용자 
 AK-L06,레벨인피니트,c,answered,배포된 악성 프로그램은 원격 제어 악성코드였다,claimed,security_vendor/media,L2,,외부 연구자의 분석 보고와 보도에만 있고 공식 공지는 '원격 제어'라고 쓰지 않는다
 AK-S01,SK텔레콤,a,answered,2016년에 경보가 난 Linux 취약점(더티카우)의 패치가 적용되지 않았다,confirmed,official_government,"S5,S6",CVE-2016-5195,개인정보위 본문에는 CVE 번호가 없고 백신 탐지 결과 이미지 라벨에만 보인다(S6). 번호 연결은 이 정답표의 해석이다. 뼈대(KEV)에는 있고 CWE-362로 기록되어 있다
 AK-S02,SK텔레콤,b,answered,알려진 취약점에 대한 패치 관리 실패(2016년 경보 취약점 미패치),confirmed,official_government,"S5,S4",,AK-S01과 같은 사실이 (a)와 (b) 두 칸에 쓰인다. 조직 절차라 CWE 대응이 없다(전문가-B2)
-AK-S03,SK텔레콤,b,answered,"서버 약 2,365개의 계정정보(ID/비밀번호 약 4,899개)를 암호 설정 없이 평문 파일로 저장했고 장기간 비밀번호를 바꾸지 않았다",confirmed,official_government,"S16,S4",CWE-256; CWE-262,후보
+AK-S03,SK텔레콤,b,answered,"서버 약 2,365개의 계정정보(ID/비밀번호 약 4,899개)를 암호 설정 없이 평문 파일로 저장했고 장기간 비밀번호를 바꾸지 않았다",confirmed,official_government,"S16,S4",CWE-256; CWE-262,"확정(Taegyu 결정). CWE-256: 계정정보 평문 저장(과기정통부 조사결과). CWE-262: 패스워드 만료일 미설정 문장에 근거하며, 기능 부재와 미설정의 구분은 전문가 구두 의견(EX-001)에 따라 하지 않음"
 AK-S04,SK텔레콤,b,answered,"유심 인증키(Ki) 26,144,363건을 암호화하지 않고 평문으로 저장했다(KT와 LGU+는 암호화)",confirmed,official_government,"S15,S4",CWE-312,후보
 AK-S05,SK텔레콤,b,answered,과거 침해에 대한 대응이 미흡했다,confirmed,official_government,S9,,조직 절차라 CWE 대응이 없다(전문가-B2)
 AK-S06,SK텔레콤,c,answered,"BPFDoor 사용(악성코드 33종 중 27종, 감염 서버 28대)",confirmed,official_government,"S10,S13",S1161,MalwareFamily. ATT&CK 소프트웨어 S1161로 등록되어 있다(S10)
