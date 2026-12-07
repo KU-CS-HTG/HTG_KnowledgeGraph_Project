@@ -332,6 +332,15 @@ def test_incident_review():
     m = lambda i, org: {"mention_id": i, "doc_id": i, "name": i, "breached_org": org, "headline_date": "2025-01", "attack_span": None, "signals": ["x"]}
     r = ir.resolve([m("p", ""), m("q", "쿠팡")], decisions={"pairs": [{"a": ir.mention_key(m("p", "")), "b": ir.mention_key(m("q", "")), "decision": "same"}]})
     assert len(r["incidents"]) == 1 and r["incidents"][0]["breached_org"] == "쿠팡"
+    # 판정 이어받기: 조직 미상 언급이 사건 x와 '다르다'고 판정됐으면, x와 같은 사건으로 묶이는 새 문서와도 다시 묻지 않는다
+    mm = lambda i, org, dt, sig: {"mention_id": i, "doc_id": i, "name": i, "breached_org": org, "headline_date": dt, "attack_span": None, "signals": sig}
+    u, x, y = mm("u", "", "2026-01", []), mm("x", "A은행", "2026-01", ["s"]), mm("y", "A은행", "2026-02", ["s"])
+    diff = {"pairs": [{"a": ir.mention_key(u), "b": ir.mention_key(x), "decision": "different"}]}
+    assert len(ir.resolve([u, x, y])["review_queue"]) == 1                       # 판정이 없으면 묻는다
+    r = ir.resolve([u, x, y], decisions=diff)
+    assert r["review_queue"] == [] and r["inherited_pairs"] == [{"a": "u", "b": "y"}]
+    same = {"pairs": [{"a": ir.mention_key(u), "b": ir.mention_key(x), "decision": "same"}]}     # '같다'는 이어받지 않는다
+    assert ir.resolve([u, x, y], decisions=same)["inherited_pairs"] == []
 
 def test_technique_mapping():
     """행동 → ATT&CK 후보 → 사람 판정 → 확정 집계 → 그래프 관계. 사람이 확인하기 전의 AI 제안은 확정으로 세지 않는다."""

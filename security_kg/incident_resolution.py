@@ -15,6 +15,8 @@
      - 90일 이내: 시간상 같은 사건 후보 / 365일 초과: 다른 사건 / 그 사이나 날짜 없음: 사람 확인
   3. 시간이 가깝더라도 공유 신호(같은 CVE·악성코드·행위자)나 이름 유사가 있어야 합친다. 없으면 사람 확인.
   4. 애매하면 합치지 않고 확인 대기열로 보낸다(정밀도 우선).
+  5. 사람이 '다른 사건'이라고 판정한 두 언급이 있으면, 각각과 같은 사건으로 묶인 다른 언급 사이의 확인 쌍은 같은 판정을 이어받는다
+     (새 문서가 이미 판정한 사건에 들어와도 같은 질문을 다시 하지 않는다). 이어받은 쌍은 결과의 inherited_pairs에 남는다.
 
 사용: python incident_resolution.py   # 자체 시험 실행
 """
@@ -211,6 +213,19 @@ def resolve(mentions: list[dict], alias_seed: dict | None = None, cfg: dict | No
     for i in ids:
         clusters.setdefault(find(i), []).append(i)
 
+    # 판정 이어받기: 사람이 '다른 사건'이라고 한 두 언급이 있으면, 각각과 같은 사건으로 묶인 다른 언급 사이의 확인 쌍도
+    # 같은 판정을 이어받는다(같은 사건이라면 그 사건에 대한 '다르다'는 말은 그 사건의 모든 문서에 적용된다).
+    # 자동 판정이 '합친다'인 쌍에는 적용하지 않는다(모순은 `contains_pair_judged_separate`가 따로 표시한다).
+    key_to_id = {mention_key(m): m["mention_id"] for m in mentions}
+    human_different = {frozenset((find(key_to_id[a]), find(key_to_id[b])))
+                       for pair, v in forced.items() if v == "different"
+                       for a, b in [tuple(pair)] if a in key_to_id and b in key_to_id and find(key_to_id[a]) != find(key_to_id[b])}
+    inherited = []
+    for (a, b), (d, r) in list(decisions.items()):
+        if d == "review" and frozenset((find(a), find(b))) in human_different:
+            decisions[(a, b)] = ("separate", ["inherited_human_different"])
+            inherited.append({"a": a, "b": b})
+
     incidents, used_ids, mention_to_incident = [], set(), {}
     review_pairs = [{"a": a, "b": b, "reasons": r} for (a, b), (d, r) in decisions.items() if d == "review"]
     for members in sorted(clusters.values(), key=lambda ms: ms[0]):
@@ -250,7 +265,7 @@ def resolve(mentions: list[dict], alias_seed: dict | None = None, cfg: dict | No
     review_queue = sorted(({**q, "reasons": sorted(q["reasons"])} for q in queue.values()),
                           key=lambda q: (q["incident_a"], q["incident_b"]))
     return {"incidents": incidents, "mention_to_incident": mention_to_incident,
-            "review_queue": review_queue, "review_pairs": review_pairs}
+            "review_queue": review_queue, "review_pairs": review_pairs, "inherited_pairs": inherited}
 
 
 def signals_from_triplets(triplets: list[dict]) -> list[str]:
@@ -338,7 +353,21 @@ def self_test() -> None:
     # 11) 날짜 해석
     assert parse_interval("2025-04") == (date(2025, 4, 1), date(2025, 4, 30)) and parse_interval("2025-13") is None
 
-    print("자체 시험 11개 통과\n")
+    # 12) 판정 이어받기: 조직 미상 언급 u가 사건 x와 '다르다'고 판정됐고, 새 문서 y가 x와 같은 사건으로 묶이면 (u, y)도 다르다
+    ux = _m("ux", "dU", "미상 캠페인", None, "2026-01"); xx = _m("xx", "dX", "A은행 사고", "A은행", "2026-01", signals=["S1"])
+    yy = _m("yy", "dY", "A은행 침해", "A은행", "2026-02", signals=["s1"]); zz = _m("zz", "dZ", "A은행 별건", "A은행", "2026-10", signals=["S2"])
+    base = resolve([ux, xx, yy])
+    assert len(base["review_queue"]) == 1 and base["inherited_pairs"] == []     # 판정 전에는 묻는다
+    dec = {"pairs": [{"a": mention_key(ux), "b": mention_key(xx), "decision": "different"}]}
+    inh = resolve([ux, xx, yy], decisions=dec)
+    assert inh["review_queue"] == [] and inh["inherited_pairs"] == [{"a": "ux", "b": "yy"}]
+    assert inh["mention_to_incident"]["xx"] == inh["mention_to_incident"]["yy"] != inh["mention_to_incident"]["ux"]
+    other = resolve([ux, xx, yy, zz], decisions=dec)                     # x와 묶이지 않은 별건 z는 이어받지 않는다
+    assert {"a": "ux", "b": "zz"} not in other["inherited_pairs"] and other["inherited_pairs"] == [{"a": "ux", "b": "yy"}]
+    zi = other["mention_to_incident"]["zz"]
+    assert any(zi in (q["incident_a"], q["incident_b"]) for q in other["review_queue"])        # z와의 비교는 계속 묻는다
+
+    print("자체 시험 12개 통과\n")
     print("사건 묶음 결과 (예시):")
     for i in out["incidents"]:
         flag = " ※확인필요" if i["needs_review"] else ""
