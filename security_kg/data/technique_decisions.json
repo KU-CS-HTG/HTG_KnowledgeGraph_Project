@@ -738,6 +738,56 @@
           "note": ""
         }
       ]
+    },
+    "공격자 javascript가 nikke webview의 nativecall(call_service)로 k2f_chan 서비스를 거쳐 chrome_install 명령을 실행": {
+      "behavior": "공격자 JavaScript가 NIKKE WebView의 nativeCall(call_service)로 k2f_chan 서비스를 거쳐 chrome_install 명령을 실행",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-07",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1059.007",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "공격자 JavaScript → NIKKE WebView → nativeCall(\"call_service\") → k2f_chan → chrome_install",
+          "note": "근거가 간접적(implied)이지만 공격자 JavaScript가 명령을 전달한다는 설명과 일치합니다.",
+          "specific_evidence": "공격자 JavaScript"
+        }
+      ]
+    },
+    "analytics.insightjs.com에서 악성 insight.bundle(205,135바이트)을 내려받아 lua를 실행": {
+      "behavior": "analytics.insightjs.com에서 악성 insight.bundle(205,135바이트)을 내려받아 Lua를 실행",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-07",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1105",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "analytics.insightjs.com insight.bundle lua downloaded to",
+          "note": "직접 근거가 있습니다(다운로드 성공 기록, 신뢰도 high)"
+        }
+      ]
+    },
+    "chrome_install로 platform_experience_helper.dll을 chrome 사용자 폴더에 두고 악성 com clsid를 등록": {
+      "behavior": "chrome_install로 platform_experience_helper.dll을 Chrome 사용자 폴더에 두고 악성 COM CLSID를 등록",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-07",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1546.015",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "HKCU 및 현재 로드된 HKU 하이브의 악성 COM CLSID",
+          "note": "악성 COM CLSID 지속성을 직접 언급합니다.",
+          "specific_evidence": "악성 COM CLSID"
+        }
+      ]
     }
   }
 }
