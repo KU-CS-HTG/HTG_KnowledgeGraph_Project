@@ -45,3 +45,11 @@ def check_triplet(t: dict, document: str) -> dict:
     # ID 형식이 아닌 이름(예: 'DirtyCow')은 규칙 위반이 아니라 연결 문제다: 관계는 유지하고 연결 단계가 `no_id`로 사람에게 보낸다
     structural = [i for i in issues if "근거" not in i and "ID 형식" not in i]
     return {**t, "ontology_conformed": not structural, "quote_verified": verified, "issues": issues}
+
+
+def cap_assertion(t: dict, source_type: str) -> dict:
+    """출처 유형이 `SOURCE_TYPES_CAPPED_AT_CLAIMED`에 속하면 confirmed를 claimed로 낮춘다. 낮췄다는 사실은 `assertion_capped_from`에 남긴다.
+    inferred처럼 이미 더 약한 구분은 그대로 둔다."""
+    if source_type in C.SOURCE_TYPES_CAPPED_AT_CLAIMED and t.get("assertion_status") == "confirmed":
+        return {**t, "assertion_status": "claimed", "assertion_capped_from": "confirmed"}
+    return t

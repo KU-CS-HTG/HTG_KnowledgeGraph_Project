@@ -29,6 +29,9 @@ KEY = ROOT / "fact_check" / "answer_key_draft.csv"
 # 정답표의 사건 이름 → 그래프 사건의 침해 조직(`breached_org`). 금융권은 은행별 사건과 조직 미상 캠페인 사건을 모두 본다.
 INCIDENT_ORGS = {"레벨인피니트": ["레벨인피니트"], "SK텔레콤": ["SK텔레콤"], "쿠팡": ["쿠팡"],
                  "2026 금융권": ["신한은행", "KB국민은행", "하나은행", "unknown-org"]}
+# 정답표 행 하나가 은행 한 곳이나 캠페인처럼 사건 묶음의 일부만 묻는 경우의 범위(행 단위로 INCIDENT_ORGS를 덮어쓴다).
+# 범위가 없으면 같은 칸의 다른 은행 항목이 섞여 '확정된 답이 없어야 한다'가 잘못 걸린다.
+ROW_SCOPE = {"AK-F04": ["unknown-org"], "AK-F05": ["KB국민은행", "하나은행"], "AK-F06": ["신한은행"], "AK-F07": ["신한은행"]}
 SLOT_OF = {"a": "a_vulnerability", "b": "b_weakness_or_failure", "c": "c_technique"}
 CONTEXT_OF = {"ref": ["actor_origin", "attribution", "account_owner_origin"], "asset": ["affected_asset"]}
 
@@ -162,7 +165,7 @@ def compare(key_rows: list[dict], nodes: dict, edges: list, cwe: dict) -> list[d
     results = {s: run_cq(nodes, edges, s) for s in ("a", "b", "c", "ref", "asset")}
     out = []
     for k in key_rows:
-        orgs = set(INCIDENT_ORGS.get(k["incident"], [k["incident"]]))
+        orgs = set(ROW_SCOPE.get(k["answer_id"]) or INCIDENT_ORGS.get(k["incident"], [k["incident"]]))
         mine = {s: [r for r in rs if r["org"] in orgs] for s, rs in results.items()}
         rows = mine[k["slot"]]
         # 확정 구분: 같은 답을 여러 문서가 말하면 가장 강한 것

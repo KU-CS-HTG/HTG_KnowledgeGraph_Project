@@ -224,7 +224,12 @@ def test_graph_export():
              "entities_extracted": []}
         return d
     bad = trip("USED_BEHAVIOR", "RootCause", "WEAK_ACCESS_CONTROL")                  # 허용되지 않은 관계 조합
-    docs = L.link_documents([doc("A"), doc("B", [bad])], bb)
+    import measurements as M
+    dA = M.attach_to_document(doc("A"), [{"incident": "사건 X", "metric": "affected_people", "raw": "1,631명", "evidence": "고객은 1,631명이며",
+                                          "group": "고객", "basis": "increment", "assertion_status": "confirmed"},
+                                         {"incident": "없는 사건", "metric": "affected_people", "raw": "5명", "evidence": "5명", "assertion_status": "confirmed"}],
+                              "추가 확인된 고객은 1,631명이며 임직원은 460명")
+    docs = L.link_documents([dA, doc("B", [bad])], bb)
     for d in docs["docs"]:                                                            # check_triplet이 붙이는 표시를 시험용으로 직접 붙인다
         for tt in d["kg_extraction_triplets"]:
             tt["ontology_conformed"] = tt["relation"] != "USED_BEHAVIOR"
@@ -237,6 +242,11 @@ def test_graph_export():
     assert not any("가짜 도구" in k for k in g.nodes)                                  # 제외된 개체는 노드가 되지 않는다
     assert g.nodes["MalwareFamily:NEW:새 도구"]["status"] == "new_confirmed" and g.nodes["MalwareFamily:NEW:새 도구"]["docs"] == {"A", "B"}
     inc = [k for k, n in g.nodes.items() if n["label"] == "Incident"]
+    meas = [e for e in g.edges if e["relation"] == "HAS_MEASUREMENT"]                 # 수치: 별도 노드 + 사건에서 오는 관계. 사건을 못 찾은 수치는 건너뛴다
+    assert len(meas) == 1 and meas[0]["source_id"] == inc[0] and meas[0]["quote_verified"] == "true" and meas[0]["assertion_status"] == "claimed"
+    mn = g.nodes[meas[0]["target_id"]]
+    assert (mn["label"], mn["value"], mn["group"], mn["basis"], mn["metric"]) == ("Measurement", 1631, "고객", "increment", "affected_people")
+    assert g.skipped["수치가 가리키는 사건을 문서의 사건 언급에서 찾지 못함"] == 1
     assert len(inc) == 1 and g.nodes[inc[0]]["breached_org"] == "SK텔레콤" and g.nodes[inc[0]]["needs_review"] == "false"
     # 뼈대에서 유도한 관계: 구분 표시, 연결된 노드에만
     bb_edges = {(e["source_id"], e["relation"], e["target_id"]) for e in g.edges if e["origin"] == "backbone"}
@@ -258,6 +268,9 @@ def test_graph_export():
         assert "REQUIRE n.node_id IS UNIQUE" in cy and "file:///nodes_Incident.csv" in cy and "MERGE (a)-[r:HAS_ROOT_CAUSE {edge_id: row.edge_id}]->(b)" in cy
         assert "n.breached_org = row.breached_org" in cy and rep["edges_by_origin"]["backbone"] == len(bb_edges)
         assert rep["skipped_edges"]["사람이 제외한 개체에 걸린 관계"] == 2
+        mrows = list(_csv.DictReader(open(out / "nodes_Measurement.csv", encoding="utf-8")))
+        assert mrows[0]["group"] == "고객" and mrows[0]["basis"] == "increment" and "n.`group` = row.group" in cy and "toInteger(row.value)" in cy
+        assert G.write_measurement_report(docs["docs"], docs["incidents"], out) == 1 and "구분=increment" in (out / "measurements.md").read_text(encoding="utf-8")
 
 def test_incident_review():
     """합치지 못한 사건을 사람이 판정하면 사건 해소에 반영된다. 판정은 사건 ID가 아니라 언급 키로 저장된다."""
@@ -332,6 +345,15 @@ def test_incident_review():
     m = lambda i, org: {"mention_id": i, "doc_id": i, "name": i, "breached_org": org, "headline_date": "2025-01", "attack_span": None, "signals": ["x"]}
     r = ir.resolve([m("p", ""), m("q", "쿠팡")], decisions={"pairs": [{"a": ir.mention_key(m("p", "")), "b": ir.mention_key(m("q", "")), "decision": "same"}]})
     assert len(r["incidents"]) == 1 and r["incidents"][0]["breached_org"] == "쿠팡"
+    # 판정 이어받기: 조직 미상 언급이 사건 x와 '다르다'고 판정됐으면, x와 같은 사건으로 묶이는 새 문서와도 다시 묻지 않는다
+    mm = lambda i, org, dt, sig: {"mention_id": i, "doc_id": i, "name": i, "breached_org": org, "headline_date": dt, "attack_span": None, "signals": sig}
+    u, x, y = mm("u", "", "2026-01", []), mm("x", "A은행", "2026-01", ["s"]), mm("y", "A은행", "2026-02", ["s"])
+    diff = {"pairs": [{"a": ir.mention_key(u), "b": ir.mention_key(x), "decision": "different"}]}
+    assert len(ir.resolve([u, x, y])["review_queue"]) == 1                       # 판정이 없으면 묻는다
+    r = ir.resolve([u, x, y], decisions=diff)
+    assert r["review_queue"] == [] and r["inherited_pairs"] == [{"a": "u", "b": "y"}]
+    same = {"pairs": [{"a": ir.mention_key(u), "b": ir.mention_key(x), "decision": "same"}]}     # '같다'는 이어받지 않는다
+    assert ir.resolve([u, x, y], decisions=same)["inherited_pairs"] == []
 
 def test_technique_mapping():
     """행동 → ATT&CK 후보 → 사람 판정 → 확정 집계 → 그래프 관계. 사람이 확인하기 전의 AI 제안은 확정으로 세지 않는다."""
@@ -553,6 +575,15 @@ def main():
         assert r["models"] == {"extraction": "m1", "metadata": "m2"}
         assert r["entities_extracted"][1]["issues"], "ID 형식이 아닌 개체를 표시하지 못함"
         assert run(docs, out, fake, "m1", "m2")["skipped_existing"] == 1      # 이어서 실행
+        # 출처 유형 상한: 보안 업체와 연구자 문서의 confirmed는 claimed로 낮추고, 피해 조직과 당국 문서는 그대로 둔다
+        vendor = FakeClient({"Document_Meta_Model": {"source_type": "security_vendor", "document_date": "2025-12",
+                                                      "incident_mentions": [{"name": "쿠팡 유출", "breached_org": "쿠팡", "signals": []}]},
+                             "Kg_Extraction_Model": [triplet(), triplet(assertion_status="inferred")],
+                             "Entity_Extraction_Model": [{"entity_instance": "CVE-2016-5195", "entity_type": "Vulnerability"}]})
+        out2 = Path(d, "out2"); run(docs, out2, vendor, "m1", "m2", max_workers=1)
+        v = json.loads((out2 / "CPG-01.json").read_text(encoding="utf-8"))["kg_extraction_triplets"]
+        assert [t["assertion_status"] for t in v] == ["claimed", "inferred"] and v[0]["assertion_capped_from"] == "confirmed" and "assertion_capped_from" not in v[1]
+        assert json.loads((out / "CPG-01.json").read_text(encoding="utf-8"))["kg_extraction_triplets"][0]["assertion_status"] == "confirmed"
     # 4) 글자 추출(html, hwpx)
     with tempfile.TemporaryDirectory() as d:
         h = Path(d, "a.html"); h.write_text("<html><script>x()</script><p>" + "본문 " * 80 + "</p></html>", encoding="utf-8")

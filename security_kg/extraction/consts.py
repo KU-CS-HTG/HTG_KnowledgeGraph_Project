@@ -362,9 +362,13 @@ ROOT_CAUSE_CWE_MAP = {
                 "운영 조직이 이미 공개된 패치를 적용하지 않은 것은 정확히 대응하는 CWE가 없다(패치 운영은 절차 문제).",
     },
     "CREDENTIAL_OR_KEY_MISMANAGEMENT": {
-        "fit": "partial", "cwe_verified": ["CWE-798", "CWE-324"], "cwe_unverified": [],
-        "note": "CWE-798은 코드에 박힌 자격 증명이라 '퇴사자 키 미폐기'와는 다르고, CWE-324(만료된 키 사용)가 키 수명주기에 더 가깝다. "
-                "키 관리 그룹(CWE-320)은 폐기된 그룹이라 대응 대상이 아니다(멤버 약점인 324, 798을 쓴다).",
+        "fit": "none", "cwe_verified": [], "cwe_unverified": [],
+        "note": "시드에 CWE를 달지 않는다(전문가 검토 EX-002, 2026-12-07). 이 시드는 자격 증명·키 관리 실패라는 넓은 분류라서, 구체적 번호를 달면 붙는 모든 사건에 그 주장이 따라간다. "
+                "CWE-798(하드코딩된 자격 증명)은 두 사건 문서에 하드코딩이 없어 뺐다. 사건별로 연결한다면 비밀번호는 CWE-259, 암호키는 CWE-321을 먼저 쓰고 구분이 안 될 때만 798을 쓴다. "
+                "CWE-324(만료된 키 사용)는 쿠팡의 '퇴사자 키 미폐기'와 정의가 다르다. 만료 후 사용이 문서에서 확인될 때만 사건별로 연결한다. "
+                "쿠팡의 키 미폐기에 정확히 대응하는 CWE는 찾지 못했다(검토하고 기각한 후보: CWE-324, 1469, 299, 613(폐기), 그룹 320). "
+                "CWE-672(324의 상위, Allowed-with-Review)는 범위가 넓어 검토하지 않았다. 재검토 조건: CWE 새 버전, 또는 문서에 새 서술이 나올 때. "
+                "SK텔레콤의 평문 저장(CWE-256)과 비밀번호 미설정(CWE-262)은 시드가 아니라 사건별 EXPLOITED_WEAKNESS로 연결했다. 시드 분리는 다음 개정에서 검토한다.",
     },
     "INSUFFICIENT_ENCRYPTION": {
         "fit": "close", "cwe_verified": ["CWE-311", "CWE-327", "CWE-326"], "cwe_unverified": [],
@@ -409,7 +413,7 @@ ROOT_CAUSE_CWE_MAP = {
 # CWE 5.0 파일(2026-10-28)에서 확인한 MITRE의 매핑 사용 구분. cwe_catalog.py가 같은 값을 파일에서 읽는다.
 # Allowed / Allowed-with-Review / Discouraged(더 구체적인 하위 항목을 쓰라는 뜻) / Prohibited(그룹, 폐기 등)
 ROOT_CAUSE_CWE_MAPPING_USAGE = {
-    "CWE-1395": "Allowed-with-Review", "CWE-1104": "Allowed", "CWE-798": "Allowed-with-Review", "CWE-324": "Allowed",
+    "CWE-1395": "Allowed-with-Review", "CWE-1104": "Allowed",
     "CWE-311": "Discouraged", "CWE-326": "Allowed-with-Review", "CWE-327": "Allowed-with-Review",
     "CWE-284": "Discouraged", "CWE-862": "Allowed-with-Review", "CWE-863": "Allowed-with-Review", "CWE-306": "Allowed",
     "CWE-778": "Allowed", "CWE-1357": "Allowed-with-Review", "CWE-1188": "Allowed",
@@ -612,11 +616,16 @@ ACTOR_NAME_TYPES = ["threat_actor", "malware", "tool", "campaign", "organization
 # ──────────────────────────────────────────────────────────────────────────
 ASSERTION_STATUSES = {
     "confirmed": "Stated by the affected organization, an investigating authority or regulator, "
-                 "or backed by published technical findings.",
-    "claimed": "Asserted by the attacker or an interested party, or reported as 'according to X' "
+                 "or backed by technical findings that one of them published.",
+    "claimed": "Asserted by the attacker or an interested party, reported by a security vendor, researcher or news outlet "
+               "that the affected organization or an authority has not confirmed, or reported as 'according to X' "
                "without confirmation.",
     "inferred": "An analyst's or reporter's inference that is not attributed to an official finding.",
 }
+
+# 상한 규칙(결정 2026-12-07): 이 출처 유형의 문서에서 나온 관계는 피해 조직이나 당국이 확인하기 전까지 confirmed가 될 수 없다.
+# 같은 사실을 피해 조직이나 당국의 문서가 말하면 그 문서에서 따로 confirmed 관계가 생긴다(관계는 문서마다 따로 둔다).
+SOURCE_TYPES_CAPPED_AT_CLAIMED = ("security_vendor", "researcher", "media", "attacker_claim")
 
 SOURCE_TYPES = [
     "official_government",      # 정부·규제기관 발표
@@ -714,6 +723,13 @@ MEASUREMENT_METRICS = {
     "loss_estimate": {"unit_kind": "money", "description": "Estimated financial loss, cost or damages (not a fine)"},
     "other": {"unit_kind": None, "description": "Any number not covered above; keep the document's own wording in 'raw'"},
 }
+# 집단(group)과 기준(basis) [신규, 2026-12-07]: FIN-04가 '최초 119명 + 추가 2,091명 = 총 2,210명'처럼 말하고 고객/임직원을 나눠 말해서
+# 하나로 합치면 '20 ~ 2,210' 같은 뜻 없는 범위가 나왔다. 그래서 같은 지표라도 집단과 기준이 다르면 따로 묶는다.
+#   group: 문서가 쓴 집단 이름 그대로(예: 고객, 임직원, 회원, 비회원). 문서가 나누지 않았으면 빈 값.
+#   basis: total=그 시점까지의 누계, increment=직전 발표 이후 추가분,
+#          component=합계를 이루는 항목 하나(예: 과징금 총액 중 위반 행위별 금액), unspecified=문서가 밝히지 않음
+MEASUREMENT_BASES = ["total", "increment", "component", "unspecified"]
+MEASUREMENT_DEFAULT_BASIS = "unspecified"
 MEASUREMENT_QUALIFIERS = ["exact", "approx", "lower_bound", "upper_bound", "range"]
 # 같은 지표라도 단위 종류가 다르면(사람 vs 건수 등) 합치거나 비교하지 않는다
 MEASUREMENT_COMPARE_ACROSS_METRICS = False
@@ -724,6 +740,7 @@ MEASUREMENT_REVIEW_REASONS = {
     "unit_mismatch": "지표가 요구하는 단위 종류와 원문 단위가 다름(예: affected_people인데 '건')",
     "raw_not_in_evidence": "원문 수치 문자열이 근거 문장에 없음(추출 오류 가능성)",
     "unknown_metric": "정의되지 않은 지표 이름이라 other로 바꿈",
+    "unknown_basis": "정의되지 않은 기준 값이라 unspecified로 바꿈",
 }
 MEASUREMENT_NOT_MENTIONED_TEXT = "확인되지 않음: 처리한 문서 {n}개 중 수치 언급 없음"
 
@@ -880,6 +897,8 @@ def validate() -> list[str]:
             problems.append(f"MEASUREMENT_METRICS[{m}]: 알 수 없는 unit_kind")
     if "range" not in MEASUREMENT_QUALIFIERS:
         problems.append("MEASUREMENT_QUALIFIERS에 range가 없음")
+    if MEASUREMENT_DEFAULT_BASIS not in MEASUREMENT_BASES:
+        problems.append("MEASUREMENT_DEFAULT_BASIS가 MEASUREMENT_BASES에 없음")
     if MEASUREMENT_COMPARE_ACROSS_METRICS or MEASUREMENT_CONVERT_CURRENCY:
         problems.append("지표 간 비교와 통화 환산은 결정 D10/D12에서 하지 않기로 함")
     if set(ROOT_CAUSE_CWE_MAP) != set(ROOT_CAUSE_SEED):

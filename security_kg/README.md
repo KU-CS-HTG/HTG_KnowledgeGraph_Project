@@ -36,6 +36,7 @@ ClimateKG 파이프라인을 보안 사고 분석에 적용하기 위한 `consts
 ## 확정/주장/추정 구분을 담는 방법
 
 - 사실(트리플렛)마다 `assertion_status`(`confirmed`, `claimed`, `inferred`)를 붙인다.
+  - **출처 유형 상한:** 보안 업체, 연구자, 언론, 공격자 주장 문서(`consts.SOURCE_TYPES_CAPPED_AT_CLAIMED`)에서 나온 관계는 피해 조직이나 당국이 확인하기 전까지 `confirmed`가 될 수 없다. 추출 직후 `conformance.cap_assertion`이 `confirmed`를 `claimed`로 낮추고 `assertion_capped_from`에 남긴다. 같은 사실을 피해 조직이나 당국의 문서가 말하면 그 문서에서 따로 `confirmed` 관계가 생긴다(관계는 문서마다 따로 둔다).
 - 문서마다 `source_type`(정부, 피해 조직, 보안 업체, 언론, 공격자 주장, 연구자)을 붙인다. 사실의 출처는 그 사실이 나온 문서이므로 별도의 `Claim` 노드는 두지 않았다.
 - 원본의 추출 스키마에는 이 칸이 없어서 **코드 수정이 필요하다**(아래).
 
@@ -136,8 +137,9 @@ FILTERED_RELATIONSHIP_SOURCE_TO_TARGET += [
 3. 언급 쌍마다 `merge`/`separate`/`review`를 판정하고, `merge`만 묶는다. 결과는 정규 ID(`INC-{조직}-{연월}`), 언급→사건 대응, **사건 묶음 단위의 확인 대기열**이다.
 4. 문서마다 다른 시점(공개 시점 vs 침입 시점)을 쓴 경우: 한쪽의 **공격 기간이 다른 쪽의 시점을 포함하면 가깝다고 본다.** 이때 침입 단계로 보이는 이른 날짜는 ID 기준에서 뺀다(SK텔레콤 사례: 공개·유출 시점 2025-04, 공격 기간 2021-08~2025-04. 1차 자료인 과기정통부 2025-07-04 보도자료 기준이며, 최초 침투는 2021-08-06이고 2022-06은 추가 거점이다).
 5. 연쇄 합치기로 시간 폭이 365일을 넘는 묶음, 묶음 안에 "다른 사건"으로 판정된 쌍이 있는 묶음은 확인으로 표시한다.
+6. **판정 이어받기:** 사람이 "다른 사건"이라고 판정한 두 언급이 있으면, 각각과 같은 사건으로 묶인 다른 언급 사이의 확인 쌍은 같은 판정을 이어받아 다시 묻지 않는다(결과의 `inherited_pairs`에 남는다). 새 문서가 이미 판정한 사건에 들어올 때 조직 미상 캠페인과의 비교 줄이 되살아나는 문제를 막는다. "같은 사건" 판정은 이어받지 않고, 자동으로 "합친다"가 나온 쌍에도 적용하지 않는다. 실제 데이터에서 FIN-04나 LVI-03의 판정을 지우고 다시 돌리면 5쌍이 모두 이어받아져 대기열이 0건으로 남는다.
 
-자체 시험 11개는 다섯 사건에서 예상되는 오류 유형(같은 회사의 다른 사건, 연속 파동, 표현만 다른 같은 사건, 서로 다른 시점을 쓴 문서, 조직 별칭, 날짜 없음, 연쇄 합치기)을 확인한다.
+자체 시험 12개는 다섯 사건에서 예상되는 오류 유형(같은 회사의 다른 사건, 연속 파동, 표현만 다른 같은 사건, 서로 다른 시점을 쓴 문서, 조직 별칭, 날짜 없음, 연쇄 합치기)을 확인한다.
 
 ### 알려진 한계
 
@@ -212,18 +214,22 @@ CISA의 매핑 지침은 모든 행동이 ATT&CK에 있는 것은 아니라고 �
 
 ### 동작 (`measurements.py`, 설정은 `consts.py` 5-2절)
 
-- 기록: `{"incident", "metric", "raw", "evidence", "as_of", "doc_id", "source_type", "assertion_status"}`. 정규화 결과로 `value`, `value_high`, `unit_kind`, `currency`, `qualifier`, `review`가 붙는다.
+- 기록: `{"incident", "metric", "raw", "evidence", "as_of", "doc_id", "source_type", "assertion_status", "group", "basis"}`. 정규화 결과로 `value`, `value_high`, `unit_kind`, `currency`, `qualifier`, `review`가 붙는다.
 - 읽는 표기: 한국어 만/억/조/천/백(`2,324만`, `1억 2,300만`, `3천5백만`), 영어 thousand~trillion, 용량(KB~PB, 십진), 통화 USD/KRW/EUR/JPY, 범위(`~`, `to`).
 - 사람 확인 사유(`consts.MEASUREMENT_REVIEW_REASONS`): 숫자 없음(`수백만`), 단위 모름, 지표와 단위 불일치(예: `affected_people`인데 `건`), 원문이 근거 문장에 없음, 정의되지 않은 지표(`other`로 바꿈). 확인 대상은 범위 계산에서 빠지지만 기록은 남는다.
 - 통화는 환산하지 않고 통화별로 따로 둔다(환율 시점 문제).
+- **집단(`group`)과 구분(`basis`)** (2026-12-07): 같은 지표라도 집단(고객/임직원/회원…)과 구분(`total` 누계, `increment` 추가분, `component` 합계의 한 항목, `unspecified`)이 다르면 따로 묶는다. 합치면 KB 사례처럼 "20 ~ 2,210" 같은 뜻 없는 범위가 나온다.
+- 출처 유형 상한: 업체·연구자·언론·공격자 주장 출처의 수치는 `confirmed`로 와도 `claimed`로 낮춘다(관계와 같은 규칙, `assertion_capped_from`에 원래 값).
+- **그래프 연결** (`pipeline/graph_export.py`): 문서 JSON의 `measurements`(`measurements.attach_to_document`가 붙임; 근거 문장이 원문에 있는지 공백 무시하고 확인)를 `entity_linking`이 사건 ID에 잇고, 내보낼 때 `Measurement:<문서>#<번호>` 노드와 `Incident -HAS_MEASUREMENT-> Measurement` 관계(확정 구분·근거 문장·출처 포함)로 만든다. 사건을 못 찾은 수치는 건너뛰고 `graph_report.json`에 사유를 남긴다. 사건별 요약은 `measurements.md`(예: `fact_check/measurements_23docs.md`).
+- 수치 기록 자체(AI 또는 사람이 만든 것)는 아직 저장소에 두지 않는다(근거 문장 인용이 들어 있어 추출 JSON과 같이 취급).
 - 수치를 말한 문서가 없으면 "없음"이 아니라 "확인되지 않음: 처리한 문서 n개 중 수치 언급 없음".
 
 ### 알려진 한계
 
-- **한국어 수 표기 규칙은 일반 지식으로 만든 것이고 실제 문서로 시험하지 않았다.** 합성 표현 9개 시험만 통과했다.
+- **한국어 수 표기 규칙은 일반 지식으로 만든 것이고 실제 문서로 시험하지 않았다.** 합성 표현 시험과 23개 문서의 실제 수치 24개로 시험했다(한국어 표기는 모두 읽혔고, `1.4억 회` 하나만 단위를 몰라 사람 확인으로 갔다).
 - 지표 5개는 다섯 사건에서 일반화한 출발점이라 파일럿에서 조정해야 한다.
 - 영어 약어(`23M`, `1.5bn`)와 "2,000만~2,500만" 외의 범위 표현(`between A and B`)은 읽지 못해 확인 대상이 된다.
-- `계정(accounts)`처럼 사람인지 건수인지 모호한 단위는 읽지 않고 `unit_unknown`으로 보낸다.
+- `계정(accounts)`은 사람이 아니라 건수(`records`)로 읽는다. 한 사람이 계정을 여러 개 가질 수 있어서다. `회`(접근 횟수)는 읽지 않고 `unit_unknown`으로 보낸다.
 - 수치 추출(AI 호출)은 이 저장소에 없다. 추출된 기록을 받아 정규화하고 정리하는 부분만 있다.
 - `as_of`(수치의 기준 시점)를 AI가 일정하게 뽑는지는 확인하지 못했다. 같은 출처의 수치 갱신은 시점으로만 구분한다.
 
@@ -236,7 +242,7 @@ CISA의 매핑 지침은 모든 행동이 ATT&CK에 있는 것은 아니라고 �
 | RootCause | 대응 | CWE (MITRE 매핑 구분) |
 | --- | --- | --- |
 | `UNPATCHED_KNOWN_VULNERABILITY` | partial | CWE-1395 (Allowed-with-Review), CWE-1104 (Allowed) |
-| `CREDENTIAL_OR_KEY_MISMANAGEMENT` | partial | CWE-798 (Allowed-with-Review), CWE-324 (Allowed) |
+| `CREDENTIAL_OR_KEY_MISMANAGEMENT` | none | - (사건별로 연결, 전문가 검토 EX-002) |
 | `INSUFFICIENT_ENCRYPTION` | close | CWE-311 (Discouraged), CWE-327 (Allowed-with-Review), CWE-326 (Allowed-with-Review) |
 | `WEAK_ACCESS_CONTROL` | close | CWE-284 (Discouraged), CWE-862 (Allowed-with-Review), CWE-863 (Allowed-with-Review), CWE-306 (Allowed) |
 | `INSUFFICIENT_MONITORING_DETECTION` | partial | CWE-778 (Allowed) |
@@ -308,7 +314,7 @@ CISA의 매핑 지침은 모든 행동이 ATT&CK에 있는 것은 아니라고 �
 | RootCause | CWE | NIST CSF 2.0 | SP 800-53 통제 | 부분 적합(참고) |
 | --- | --- | --- | --- | --- |
 | `UNPATCHED_KNOWN_VULNERABILITY` | CWE-1395, CWE-1104 | PR.PS-02 | SI-2, CM-3 | ID.RA-01, ID.RA-05, RA-5 |
-| `CREDENTIAL_OR_KEY_MISMANAGEMENT` | CWE-798, CWE-324 | PR.AA-01 | IA-5 | - |
+| `CREDENTIAL_OR_KEY_MISMANAGEMENT` | - | PR.AA-01 | IA-5 | - |
 | `INSUFFICIENT_ENCRYPTION` | CWE-311, CWE-327, CWE-326 | PR.DS-01, PR.DS-02 | SC-8, SC-13, SC-28 | - |
 | `WEAK_ACCESS_CONTROL` | CWE-284, CWE-862, CWE-863, CWE-306 | PR.AA-03, PR.AA-05, PR.IR-01 | AC-2, AC-3, AC-6 | - |
 | `INSUFFICIENT_MONITORING_DETECTION` | CWE-778 | DE.CM, DE.AE | - | - |
@@ -613,8 +619,8 @@ python backbone.py export    # security_kg/backbone/export/ 에 CSV 9개 (저장
 python extraction/consts.py   # 설정의 일관성 검사
 python aggregate.py           # 집계 규칙 자체 시험(14개)
 python attack_mapping.py      # 기법 층 규칙 자체 시험(16개)
-python incident_resolution.py # 사건 해소 규칙 자체 시험(11개)
-python measurements.py        # 수치 층 규칙 자체 시험(9개)
+python incident_resolution.py # 사건 해소 규칙 자체 시험(12개)
+python measurements.py        # 수치 층 규칙 자체 시험(11개)
 python answer_key.py          # 정답표 초안 검사(근거 행과 표준 후보 ID의 존재)
 python answer_key.py --self-test
 python kev_conflict_sample.py --self-test   # KEV CWE 충돌 표본 분류 시험

@@ -284,7 +284,7 @@ def _mentions(docs: list[dict]) -> list[dict]:
 def link_documents(docs: list[dict], bb: Backbone, matcher: SemanticMatcher | None = None) -> dict:
     """추출 JSON 목록 → 연결 결과. 사건은 문서 전체를 보고 먼저 정하고, 나머지 개체는 문서별로 잇는다."""
     mentions = _mentions(docs)
-    res = ir.resolve(mentions, decisions=bb.incident_decisions) if mentions else {"incidents": [], "mention_to_incident": {}, "review_queue": [], "review_pairs": []}
+    res = ir.resolve(mentions, decisions=bb.incident_decisions) if mentions else {"incidents": [], "mention_to_incident": {}, "review_queue": [], "review_pairs": [], "inherited_pairs": []}
     for inc in res["incidents"]:                      # 문서가 침해 조직을 밝히지 않은 사건(예: 보안 업체 보고서)은 이름 있는 사건에 합치지 않고 사람이 본다
         if inc["breached_org"] == "unknown-org":
             inc["needs_review"] = True
@@ -311,6 +311,8 @@ def link_documents(docs: list[dict], bb: Backbone, matcher: SemanticMatcher | No
         out["entities_linked"] = [{**e, "link": one(e["entity_type"], e["entity_instance"], d["doc_id"])} for e in d.get("entities_extracted", [])]
         for e in out["entities_linked"]:
             _collect(e["link"], d["doc_id"], "", queue, nodes)
+        out["measurements"] = [{**m, "incident_id": (incident_map or {}).get((d["doc_id"], actors.norm(m.get("incident", ""))), "")}
+                               for m in d.get("measurements", [])]
         out["link_summary"] = _summary(out)
         linked_docs.append(out)
     return {"docs": linked_docs, "incidents": res["incidents"], "incident_review_queue": res["review_queue"],
