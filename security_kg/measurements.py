@@ -8,7 +8,9 @@
   - 정규화는 AI 없이 규칙으로 한다. 읽지 못하면 버리지 않고 review 사유를 붙인다.
   - 통화는 환산하지 않는다.
 
-기록(입력): {"incident", "metric", "raw", "evidence", "as_of", "doc_id", "source_type", "assertion_status"}
+기록(입력): {"incident", "metric", "raw", "evidence", "as_of", "doc_id", "source_type", "assertion_status", "group", "basis"}
+  group: 문서가 나눈 집단 이름(고객, 임직원 등), 나누지 않았으면 빈 값. basis: total(누계) / increment(추가분) / component(합계의 한 항목) / unspecified.
+  집단이나 기준이 다르면 같은 지표라도 따로 묶는다(합치면 '20 ~ 2,210' 같은 뜻 없는 범위가 나온다).
   raw: 문서의 수치 표현 그대로(예: "약 3,367만 건"), evidence: 그 표현이 나온 근거 문장
 
 한계: 한국어 수 표기 규칙은 일반 지식으로 만든 것이고 실제 문서로 시험하지 않았다.
@@ -91,14 +93,20 @@ def _detect_unit(text: str):
         return "bytes", None
     if re.search(r"명(?![가-힣])|\b(people|persons|users|customers|individuals|subscribers)\b", text, re.I):
         return "people", None
-    if re.search(r"건(?![가-힣])|\brecords?\b|\bentries\b|\brows\b", text, re.I):
+    if re.search(r"건(?![가-힣])|\brecords?\b|\bentries\b|\brows\b|\baccounts?\b|계정(?![가-힣])", text, re.I):
         return "records", None
     return None, None
+
+
+_KO_BYTES = [(re.compile(r"페타\s*바이트"), "PB"), (re.compile(r"테라\s*바이트"), "TB"), (re.compile(r"기가\s*바이트"), "GB"),
+             (re.compile(r"메가\s*바이트"), "MB"), (re.compile(r"킬로\s*바이트"), "KB")]
 
 
 def parse_quantity(raw: str) -> dict:
     """수치 표현을 정규화한다. 반환: value, value_high, unit_kind, currency, qualifier, review(사유 목록)."""
     review, text = [], raw.strip()
+    for pat, unit in _KO_BYTES:                       # '9.82기가바이트' → '9.82GB'
+        text = pat.sub(unit, text)
     unit_kind, currency = _detect_unit(text)
     qualifier = "exact"
     for q, pat in _QUALIFIER_PATTERNS:
@@ -148,12 +156,38 @@ def normalize_measurement(rec: dict) -> dict:
     if rec.get("evidence") is not None and rec.get("raw", "") not in rec["evidence"]:
         out["review"].append("raw_not_in_evidence")
     out.setdefault("assertion_status", "inferred")
+    if out["assertion_status"] == "confirmed" and rec.get("source_type") in consts.SOURCE_TYPES_CAPPED_AT_CLAIMED:
+        out["assertion_capped_from"] = "confirmed"          # 관계와 같은 규칙: 업체·연구자·언론·공격자 주장은 당사자나 당국이 확인하기 전에는 확정으로 두지 않는다
+        out["assertion_status"] = "claimed"
+    out["group"] = (rec.get("group") or "").strip()
+    basis = rec.get("basis") or consts.MEASUREMENT_DEFAULT_BASIS
+    if basis not in consts.MEASUREMENT_BASES:
+        out["review"].append("unknown_basis")
+        basis = consts.MEASUREMENT_DEFAULT_BASIS
+    out["basis"] = basis
     return out
 
 
+def _squash(x: str) -> str:
+    return re.sub(r"\s+", "", x or "")
+
+
+def attach_to_document(doc: dict, records: list[dict], source_text: str) -> dict:
+    """문서 추출 결과에 수치 기록을 붙인다. 문서의 출처 유형·날짜를 채우고, 근거 문장이 원문에 있는지 확인한다(공백 무시).
+    원문에 없는 근거는 버리지 않고 evidence_verified=False로 둔다."""
+    text = _squash(source_text)
+    out = []
+    for r in records:
+        n = normalize_measurement({**r, "doc_id": doc["doc_id"], "source_type": doc.get("source_type", ""),
+                                   "as_of": r.get("as_of") or doc.get("document_date", "")})
+        n["evidence_verified"] = bool(n.get("evidence")) and _squash(n["evidence"]) in text
+        out.append(n)
+    return {**doc, "measurements": out}
+
+
 def _compare_key(r: dict):
-    """같은 지표 안에서만 비교한다: 지표 + 단위 종류 + 통화."""
-    return (r["metric"], r["unit_kind"], r["currency"])
+    """같은 지표 안에서만 비교한다: 지표 + 단위 종류 + 통화 + 집단 + 기준."""
+    return (r["metric"], r["unit_kind"], r["currency"], r["group"], r["basis"])
 
 
 def summarize_measurements(records: list[dict], incident: str, n_documents: int) -> dict:
@@ -174,7 +208,7 @@ def summarize_measurements(records: list[dict], incident: str, n_documents: int)
         usable = [r for r in items if r["value"] is not None and not r["review"]]
         values = [v for r in usable for v in (r["value"], r["value_high"]) if v is not None]
         out.append({
-            "metric": key[0], "unit_kind": key[1], "currency": key[2], "rows": items,
+            "metric": key[0], "unit_kind": key[1], "currency": key[2], "group": key[3], "basis": key[4], "rows": items,
             "range": (min(values), max(values)) if values else None,
             "sources_differ": len(set(values)) > 1,
             "includes_bounds": any(r["qualifier"] in ("lower_bound", "upper_bound") for r in usable),
@@ -190,13 +224,14 @@ def render_measurements(summary: dict) -> str:
     lines = [f"{summary['incident']}"]
     for g in summary["groups"]:
         unit = g["currency"] or g["unit_kind"] or "단위 미상"
-        lines.append(f"  [{g['metric']}] ({unit})")
+        tag = "".join([f" 집단={g['group']}" if g["group"] else "", f" 구분={g['basis']}" if g['basis'] != "unspecified" else ""])
+        lines.append(f"  [{g['metric']}] ({unit}){tag}")
         for r in g["rows"]:
             val = "값 없음" if r["value"] is None else (
                 f"{r['value']:,}~{r['value_high']:,}" if r["value_high"] is not None else f"{r['value']:,}")
             flag = f"  ← 사람 확인: {', '.join(r['review'])}" if r["review"] else ""
             lines.append(f"    {val} ({r['qualifier']}) | \"{r['raw']}\" | {r.get('source_type', '?')}, "
-                         f"{r['assertion_status']}, {r.get('as_of') or '시점 없음'}{flag}")
+                         f"{r['assertion_status']}{'(상한 적용)' if r.get('assertion_capped_from') else ''}, {r.get('as_of') or '시점 없음'}, {r.get('doc_id', '?')}{flag}")
         if g["sources_differ"]:
             lo, hi = g["range"]
             note = " (하한/상한 표현 포함)" if g["includes_bounds"] else ""
@@ -224,7 +259,11 @@ def self_test() -> None:
     r = q("2,000만~2,500만 명")
     assert (r["value"], r["value_high"], r["qualifier"]) == (20_000_000, 25_000_000, "range")
     # 3) 용량과 영어
+    assert q("33.7 million customer accounts")["unit_kind"] == "records" and q("33.7 million customer accounts")["value"] == 33_700_000
     assert q("9.82GB")["value"] == 9_820_000_000 and q("9.82GB")["unit_kind"] == "bytes"
+    assert q("9.82기가바이트")["value"] == 9_820_000_000 and q("9.82 기가 바이트")["unit_kind"] == "bytes"
+    assert q("약 2만 5천여명")["value"] == 25_000 and q("약 2만 5천여명")["qualifier"] == "approx"
+    assert q("6,246억 8,100만 원")["value"] == 624_681_000_000
     r = q("23.24 million users")
     assert r["value"] == 23_240_000 and r["unit_kind"] == "people"
     r = q("$1.5 billion")
@@ -272,7 +311,27 @@ def self_test() -> None:
     s = summarize_measurements([], "Y", 4)
     assert "4" in s["text"] and "확인되지 않음" in s["text"]
 
-    print("자체 시험 9개 통과\n")
+    # 10) 집단과 기준이 다르면 따로 묶는다(FIN-04: 최초 119명 + 추가 2,091명 = 총 2,210명, 고객/임직원)
+    recs = [_rec("X", "affected_people", "총 2,210명", ev="총 2,210명", ), _rec("X", "affected_people", "추가 2,091명"),
+            _rec("X", "affected_people", "고객 1,631명"), _rec("X", "affected_people", "임직원 460명")]
+    recs[0].update(basis="total"); recs[1].update(basis="increment")
+    recs[2].update(group="고객", basis="increment"); recs[3].update(group="임직원", basis="increment")
+    s = summarize_measurements(recs, "X", 1)
+    assert len(s["groups"]) == 4 and not any(g["sources_differ"] for g in s["groups"])
+    n = normalize_measurement({**_rec("X", "affected_people", "10명"), "basis": "bogus"})
+    assert n["basis"] == "unspecified" and "unknown_basis" in n["review"]
+    assert normalize_measurement(_rec("X", "affected_people", "10명"))["basis"] == "unspecified"
+
+    # 11) 출처 유형 상한: 언론 기록은 confirmed로 와도 claimed로 낮춘다. 근거 문장 검증은 공백을 무시한다
+    n = normalize_measurement(_rec("X", "affected_people", "10명", src="media", st="confirmed"))
+    assert n["assertion_status"] == "claimed" and n["assertion_capped_from"] == "confirmed"
+    assert normalize_measurement(_rec("X", "affected_people", "10명", src="official_government"))["assertion_status"] == "confirmed"
+    d = attach_to_document({"doc_id": "D", "source_type": "media", "document_date": "2026-01-02"},
+                           [_rec("X", "affected_people", "10명", ev="피해자 10 명이 확인"), _rec("X", "affected_people", "20명", ev="없는 문장 20명")],
+                           "본문: 피해자 10명이 확인되었다")
+    assert [m["evidence_verified"] for m in d["measurements"]] == [True, False] and d["measurements"][0]["as_of"] == "2026-01"
+
+    print("자체 시험 11개 통과\n")
     demo = [_rec("SK텔레콤 유형", "affected_people", "2,324만 명", src="affected_organization"),
             _rec("SK텔레콤 유형", "data_volume", "9.82GB", src="official_government"),
             _rec("SK텔레콤 유형", "affected_people", "약 2,300만 명", src="media", st="inferred", doc="d2")]

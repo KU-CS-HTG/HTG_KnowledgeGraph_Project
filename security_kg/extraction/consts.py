@@ -723,6 +723,13 @@ MEASUREMENT_METRICS = {
     "loss_estimate": {"unit_kind": "money", "description": "Estimated financial loss, cost or damages (not a fine)"},
     "other": {"unit_kind": None, "description": "Any number not covered above; keep the document's own wording in 'raw'"},
 }
+# 집단(group)과 기준(basis) [신규, 2026-12-07]: FIN-04가 '최초 119명 + 추가 2,091명 = 총 2,210명'처럼 말하고 고객/임직원을 나눠 말해서
+# 하나로 합치면 '20 ~ 2,210' 같은 뜻 없는 범위가 나왔다. 그래서 같은 지표라도 집단과 기준이 다르면 따로 묶는다.
+#   group: 문서가 쓴 집단 이름 그대로(예: 고객, 임직원, 회원, 비회원). 문서가 나누지 않았으면 빈 값.
+#   basis: total=그 시점까지의 누계, increment=직전 발표 이후 추가분,
+#          component=합계를 이루는 항목 하나(예: 과징금 총액 중 위반 행위별 금액), unspecified=문서가 밝히지 않음
+MEASUREMENT_BASES = ["total", "increment", "component", "unspecified"]
+MEASUREMENT_DEFAULT_BASIS = "unspecified"
 MEASUREMENT_QUALIFIERS = ["exact", "approx", "lower_bound", "upper_bound", "range"]
 # 같은 지표라도 단위 종류가 다르면(사람 vs 건수 등) 합치거나 비교하지 않는다
 MEASUREMENT_COMPARE_ACROSS_METRICS = False
@@ -733,6 +740,7 @@ MEASUREMENT_REVIEW_REASONS = {
     "unit_mismatch": "지표가 요구하는 단위 종류와 원문 단위가 다름(예: affected_people인데 '건')",
     "raw_not_in_evidence": "원문 수치 문자열이 근거 문장에 없음(추출 오류 가능성)",
     "unknown_metric": "정의되지 않은 지표 이름이라 other로 바꿈",
+    "unknown_basis": "정의되지 않은 기준 값이라 unspecified로 바꿈",
 }
 MEASUREMENT_NOT_MENTIONED_TEXT = "확인되지 않음: 처리한 문서 {n}개 중 수치 언급 없음"
 
@@ -889,6 +897,8 @@ def validate() -> list[str]:
             problems.append(f"MEASUREMENT_METRICS[{m}]: 알 수 없는 unit_kind")
     if "range" not in MEASUREMENT_QUALIFIERS:
         problems.append("MEASUREMENT_QUALIFIERS에 range가 없음")
+    if MEASUREMENT_DEFAULT_BASIS not in MEASUREMENT_BASES:
+        problems.append("MEASUREMENT_DEFAULT_BASIS가 MEASUREMENT_BASES에 없음")
     if MEASUREMENT_COMPARE_ACROSS_METRICS or MEASUREMENT_CONVERT_CURRENCY:
         problems.append("지표 간 비교와 통화 환산은 결정 D10/D12에서 하지 않기로 함")
     if set(ROOT_CAUSE_CWE_MAP) != set(ROOT_CAUSE_SEED):

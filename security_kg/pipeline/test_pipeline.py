@@ -224,7 +224,12 @@ def test_graph_export():
              "entities_extracted": []}
         return d
     bad = trip("USED_BEHAVIOR", "RootCause", "WEAK_ACCESS_CONTROL")                  # 허용되지 않은 관계 조합
-    docs = L.link_documents([doc("A"), doc("B", [bad])], bb)
+    import measurements as M
+    dA = M.attach_to_document(doc("A"), [{"incident": "사건 X", "metric": "affected_people", "raw": "1,631명", "evidence": "고객은 1,631명이며",
+                                          "group": "고객", "basis": "increment", "assertion_status": "confirmed"},
+                                         {"incident": "없는 사건", "metric": "affected_people", "raw": "5명", "evidence": "5명", "assertion_status": "confirmed"}],
+                              "추가 확인된 고객은 1,631명이며 임직원은 460명")
+    docs = L.link_documents([dA, doc("B", [bad])], bb)
     for d in docs["docs"]:                                                            # check_triplet이 붙이는 표시를 시험용으로 직접 붙인다
         for tt in d["kg_extraction_triplets"]:
             tt["ontology_conformed"] = tt["relation"] != "USED_BEHAVIOR"
@@ -237,6 +242,11 @@ def test_graph_export():
     assert not any("가짜 도구" in k for k in g.nodes)                                  # 제외된 개체는 노드가 되지 않는다
     assert g.nodes["MalwareFamily:NEW:새 도구"]["status"] == "new_confirmed" and g.nodes["MalwareFamily:NEW:새 도구"]["docs"] == {"A", "B"}
     inc = [k for k, n in g.nodes.items() if n["label"] == "Incident"]
+    meas = [e for e in g.edges if e["relation"] == "HAS_MEASUREMENT"]                 # 수치: 별도 노드 + 사건에서 오는 관계. 사건을 못 찾은 수치는 건너뛴다
+    assert len(meas) == 1 and meas[0]["source_id"] == inc[0] and meas[0]["quote_verified"] == "true" and meas[0]["assertion_status"] == "claimed"
+    mn = g.nodes[meas[0]["target_id"]]
+    assert (mn["label"], mn["value"], mn["group"], mn["basis"], mn["metric"]) == ("Measurement", 1631, "고객", "increment", "affected_people")
+    assert g.skipped["수치가 가리키는 사건을 문서의 사건 언급에서 찾지 못함"] == 1
     assert len(inc) == 1 and g.nodes[inc[0]]["breached_org"] == "SK텔레콤" and g.nodes[inc[0]]["needs_review"] == "false"
     # 뼈대에서 유도한 관계: 구분 표시, 연결된 노드에만
     bb_edges = {(e["source_id"], e["relation"], e["target_id"]) for e in g.edges if e["origin"] == "backbone"}
@@ -258,6 +268,9 @@ def test_graph_export():
         assert "REQUIRE n.node_id IS UNIQUE" in cy and "file:///nodes_Incident.csv" in cy and "MERGE (a)-[r:HAS_ROOT_CAUSE {edge_id: row.edge_id}]->(b)" in cy
         assert "n.breached_org = row.breached_org" in cy and rep["edges_by_origin"]["backbone"] == len(bb_edges)
         assert rep["skipped_edges"]["사람이 제외한 개체에 걸린 관계"] == 2
+        mrows = list(_csv.DictReader(open(out / "nodes_Measurement.csv", encoding="utf-8")))
+        assert mrows[0]["group"] == "고객" and mrows[0]["basis"] == "increment" and "n.`group` = row.group" in cy and "toInteger(row.value)" in cy
+        assert G.write_measurement_report(docs["docs"], docs["incidents"], out) == 1 and "구분=increment" in (out / "measurements.md").read_text(encoding="utf-8")
 
 def test_incident_review():
     """합치지 못한 사건을 사람이 판정하면 사건 해소에 반영된다. 판정은 사건 ID가 아니라 언급 키로 저장된다."""

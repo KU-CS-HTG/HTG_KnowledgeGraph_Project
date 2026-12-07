@@ -32,6 +32,7 @@ import technique_mapping as TM  # noqa: E402
 
 NODE_COLS = ["node_id", "name", "status", "origin", "method", "docs", "surface_forms", "decided_by"]
 INCIDENT_COLS = ["breached_org", "needs_review", "review_reasons"]
+MEASUREMENT_COLS = ["metric", "raw", "value", "value_high", "unit_kind", "currency", "qualifier", "group", "basis", "as_of", "review"]
 EDGE_COLS = ["edge_id", "source_id", "target_id", "relation", "assertion_status", "evidence_quote", "doc_id", "source_type",
              "document_date", "quote_verified", "origin", "confidence", "counted", "reviewed_by"]
 SEP = ";"
@@ -163,6 +164,23 @@ def build(docs: list[dict], incidents: list[dict], bb: L.Backbone, records: dict
                             "assertion_status": t["assertion_status"], "evidence_quote": " ".join(t.get("evidence_quote", "").split()),
                             "doc_id": d["doc_id"], "source_type": d.get("source_type", ""), "document_date": d.get("document_date", ""),
                             "quote_verified": str(bool(t.get("quote_verified"))).lower(), "origin": "document", "confidence": "", "counted": "", "reviewed_by": ""})
+    for d in docs:                                                     # 수치 기록 → Measurement 노드 + Incident -HAS_MEASUREMENT-> Measurement
+        for idx, m in enumerate(d.get("measurements", [])):
+            if not m.get("incident_id"):
+                g.skip("수치가 가리키는 사건을 문서의 사건 언급에서 찾지 못함", f"{d['doc_id']}: {m.get('incident')} / {m.get('raw')}")
+                continue
+            if f"Incident:{m['incident_id']}" not in g.nodes:
+                g.skip("수치가 가리키는 사건 노드가 그래프에 없음", f"{d['doc_id']}: {m['incident_id']} / {m['raw']}")
+                continue
+            mid = f"Measurement:{d['doc_id']}#{idx}"
+            g.nodes[mid] = {"node_id": mid, "label": "Measurement", "name": m["raw"], "status": "review" if m.get("review") else "document_extracted",
+                            "origin": "document", "method": "rule_normalization", "docs": {d["doc_id"]}, "surface_forms": {m["raw"]}, "decided_by": "",
+                            **{c: ("" if m.get(c) is None else m.get(c)) for c in MEASUREMENT_COLS if c not in ("raw", "review")},
+                            "raw": m["raw"], "review": SEP.join(m.get("review", []))}
+            g.edges.append({"edge_id": f"{d['doc_id']}#m{idx}", "source_id": f"Incident:{m['incident_id']}", "target_id": mid, "relation": "HAS_MEASUREMENT",
+                            "assertion_status": m["assertion_status"], "evidence_quote": " ".join((m.get("evidence") or "").split()),
+                            "doc_id": d["doc_id"], "source_type": d.get("source_type", ""), "document_date": d.get("document_date", ""),
+                            "quote_verified": str(bool(m.get("evidence_verified"))).lower(), "origin": "document", "confidence": "", "counted": "", "reviewed_by": ""})
     for key, n in g.nodes.items():                                     # 사건 노드에 사건 해소 결과를 붙인다
         if n["label"] == "Incident" and n["status"] == "linked":
             info = inc_info.get(key.split(":", 1)[1], {})
@@ -173,6 +191,26 @@ def build(docs: list[dict], incidents: list[dict], bb: L.Backbone, records: dict
         add_mapping_edges(g, records)
     g.add_backbone_edges()
     return g
+
+
+def write_measurement_report(docs: list[dict], incidents: list[dict], out: Path) -> int:
+    """사건별 수치를 지표·집단·기준별로 나란히 정리한 measurements.md를 쓴다. 출처 간 차이는 조정하지 않는다."""
+    import measurements as M
+    recs = [{**m, "incident": m["incident_id"]} for d in docs for m in d.get("measurements", []) if m.get("incident_id")]
+    mention_docs = defaultdict(set)
+    for d in docs:
+        for t in d.get("kg_extraction_triplets", []):
+            for lk in (t["source_link"], t["target_link"]):
+                if lk["entity_type"] == "Incident" and lk.get("node_id"):
+                    mention_docs[lk["node_id"]].add(d["doc_id"])
+    lines = ["# 사건별 수치 (measurements.py가 만든 요약)", "",
+             "- 같은 지표라도 집단(고객/임직원 등)과 기준(total=누계, increment=추가분, component=합계의 한 항목)이 다르면 따로 묶는다.",
+             "- 출처 간 차이는 조정하지 않는다. 사람 확인이 필요한 행은 '← 사람 확인'으로 표시한다.", ""]
+    for inc in sorted(incidents, key=lambda i: i["incident_id"]):
+        s = M.summarize_measurements(recs, inc["incident_id"], len(mention_docs.get(inc["incident_id"], ())))
+        lines += ["```", M.render_measurements(s), "```", ""]
+    (out / "measurements.md").write_text("\n".join(lines), encoding="utf-8")
+    return len(recs)
 
 
 def _safe(name: str) -> str:
@@ -187,7 +225,7 @@ def write(g: Graph, out: Path) -> dict:
     for n in g.nodes.values():
         by_label[n["label"]].append(n)
     for label, ns in by_label.items():
-        cols = NODE_COLS + (INCIDENT_COLS if label == "Incident" else [])
+        cols = NODE_COLS + (INCIDENT_COLS if label == "Incident" else MEASUREMENT_COLS if label == "Measurement" else [])
         with open(out / f"nodes_{_safe(label)}.csv", "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, cols, lineterminator="\n")
             w.writeheader()
@@ -219,7 +257,10 @@ def cypher(labels: list[str], rels: dict) -> str:
     for label in labels:
         lb = _safe(label)
         extra = ("\n    n.breached_org = row.breached_org, n.needs_review = (row.needs_review = 'true'), n.review_reasons = row.review_reasons,"
-                 if label == "Incident" else "")
+                 if label == "Incident" else
+                 "\n    n.metric = row.metric, n.raw = row.raw, n.value = toInteger(row.value), n.value_high = toInteger(row.value_high), n.unit_kind = row.unit_kind,"
+                 "\n    n.currency = row.currency, n.qualifier = row.qualifier, n.`group` = row.group, n.basis = row.basis, n.as_of = row.as_of, n.review = row.review,"
+                 if label == "Measurement" else "")
         lines += [f"// 노드: {label}",
                   f"LOAD CSV WITH HEADERS FROM 'file:///nodes_{lb}.csv' AS row",
                   f"MERGE (n:Entity {{node_id: row.node_id}})",
@@ -247,6 +288,7 @@ def main():
     incidents = json.load(open(a.linked / "incidents.json", encoding="utf-8"))
     records = TM.merge_records(TM.load_json(TM.PROPOSALS, {"behaviors": {}}), TM.load_json(TM.DECISIONS, {"behaviors": {}}))
     rep = write(build(docs, incidents, L.Backbone.load(), records), a.out)
+    write_measurement_report(docs, incidents, a.out)
     print(json.dumps({k: rep[k] for k in ("nodes", "edges", "nodes_by_status", "skipped_edges")}, ensure_ascii=False))
 
 

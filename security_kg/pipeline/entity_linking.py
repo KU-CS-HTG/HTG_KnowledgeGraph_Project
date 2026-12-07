@@ -311,6 +311,8 @@ def link_documents(docs: list[dict], bb: Backbone, matcher: SemanticMatcher | No
         out["entities_linked"] = [{**e, "link": one(e["entity_type"], e["entity_instance"], d["doc_id"])} for e in d.get("entities_extracted", [])]
         for e in out["entities_linked"]:
             _collect(e["link"], d["doc_id"], "", queue, nodes)
+        out["measurements"] = [{**m, "incident_id": (incident_map or {}).get((d["doc_id"], actors.norm(m.get("incident", ""))), "")}
+                               for m in d.get("measurements", [])]
         out["link_summary"] = _summary(out)
         linked_docs.append(out)
     return {"docs": linked_docs, "incidents": res["incidents"], "incident_review_queue": res["review_queue"],
