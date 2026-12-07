@@ -51,6 +51,20 @@ python pipeline/link_review.py --sheet <출력 폴더>/entity_review.csv --by Ta
 
 문제가 있는 행(없는 ID, 이유 없는 `제외`, 닫힌 목록에 `새 노드` 등)은 반영하지 않고 이유를 알려 준다. 나머지 행은 반영된다.
 
+## 역량 질문과 정답표 대조 (`cq_check.py`)
+
+수업 그래프의 "질문을 Cypher로 바꿔 정답과 비교하기"에 해당하는 단계다. 질문 틀 (a)(b)(c)와 참고 정보(공격자 유형, 침해된 자산)를 칸마다 질의 하나로 만들고(`cq.cypher`, `consts.ANSWER_SLOTS`와 `CONTEXT_FIELDS`에서 생성), 정답표 28행과 대조한다.
+
+```bash
+python pipeline/cq_check.py --graph <graph_export 출력 폴더> --out <폴더>
+```
+
+- 같은 질의를 내보낸 CSV에서 파이썬으로도 돌려서 대조한다. 이 환경에는 Neo4j가 없어 Cypher는 실행해 본 적이 없다. Neo4j에서 `cq.cypher`를 돌렸을 때 행 수가 `cq_report.md`와 같으면 질의가 맞게 쓰인 것이다.
+- 대조하는 것: (1) 칸 상태(`answered`면 그래프에 답이 있어야 하고, `not_confirmed`나 `not_mentioned_in_sources`면 확정된 답이 없어야 함), (2) 확정 구분(정답표가 confirmed면 그래프에 확정이 있어야 하고, claimed면 주장 항목이 있어야 함), (3) 표준 번호(CVE, S번호, ATT&CK 기법, ActorOrigin은 그래프에 있는지. CWE는 RootCause의 CWE 대응표를 거쳐 보되 상위 항목은 두 단계까지, 두 단계 위는 MITRE가 매핑에 권하지 않는 넓은 항목이면 뺀다).
+- 정답표의 서술문은 자동으로 비교하지 않는다. 그래프의 항목을 나란히 보여 주고 "내용과 확정 구분은 사람 확인"으로 표시한다. 일치하지 않는 것이 그래프의 오류인지 정답표의 오류인지는 사람이 본다.
+- 결과: `cq_vs_answer_key.csv`(정답표 행마다 판정), `cq_report.md`(요약과 Neo4j 행 수), `cq.cypher`.
+- 현재 10건 결과는 `fact_check/cq_report_10docs.md`와 `cq_vs_answer_key_10docs.csv`.
+
 ## 기법 매핑 (`technique_mapping.py`, 결정 D5~D8)
 
 서술형 행동(`AttackBehavior`)을 ATT&CK 기법에 잇는 단계다. 검증과 집계는 기존 `attack_mapping.py`가 하고, 이 파일은 파이프라인에 잇는다.
@@ -156,7 +170,7 @@ MATCH (i:Incident)-[r:HAS_ROOT_CAUSE]->(c:RootCause) RETURN i.name, c.name, r.as
 1. ~~`entity_linking.py` 대체~~ 완료(위). 사람 판정 반영은 완료(위 "사람 판정 반영").
 2. ~~그래프 적재 코드~~ 파일로 내보내기까지 완료(위). 실제 Neo4j 적재와 질의는 로컬에서 확인해야 한다. 뼈대 전체(CVE 1,805건, ATT&CK 전체 등)를 노드로 올리는 것은 하지 않았고, 문서에서 연결된 노드와 그에서 유도한 관계만 만든다.
 3. ~~기법 매핑 단계~~ 연결 완료(위 "기법 매핑"). 사람 판정 대기.
-4. 실제 문서 22건으로 소규모 실행, 정답표 28행과 대조. 문서와 키가 필요하다.
+4. 실제 문서 22건으로 소규모 실행. 정답표 대조는 `cq_check.py`로 가능(문서 10건 기준 결과는 위).
 
 ## 알아 둘 점
 - `llm.py`의 모델 이름(`claude-sonnet-5-5`, `claude-haiku-5-5`)과 도구 호출 방식은 이 세션에서 실제 API로 시험하지 못했다.

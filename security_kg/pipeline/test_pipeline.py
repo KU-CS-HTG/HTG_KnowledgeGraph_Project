@@ -432,6 +432,72 @@ def test_technique_mapping():
     none = proposer({"status": "ai_suggested", "candidates": [cand("T1078")], "goal_tactic": "persistence"}).propose(BEH[0], "근거")
     assert none["status"] == "no_match" and none["candidates"] == [] and none["goal_tactic"] == "persistence"
 
+def test_cq_check():
+    """역량 질문 질의와 정답표 대조: 칸 상태, 확정 구분, 표준 번호(CWE는 RootCause 대응표를 거침)를 확인한다."""
+    import json as _json
+    import tempfile
+    import cq_check as CQ
+    import entity_linking as L
+    import graph_export as G
+    import technique_mapping as TM
+
+    bb = L.Backbone.load()
+    bb.link_decisions = __import__("link_decisions").empty()
+    bb.incident_decisions = __import__("incident_review").empty()
+    def trip(rel, ttype, inst, status="confirmed"):
+        return {"source_entity_instance": "사건 X", "source_entity_type": "Incident", "relation": rel, "target_entity_instance": inst,
+                "target_entity_type": ttype, "assertion_status": status, "evidence_quote": "q"}
+    doc = {"doc_id": "A", "source_type": "official_government", "document_date": "2025-06",
+           "incident_mentions": [{"name": "사건 X", "breached_org": "SK텔레콤", "headline_date": "2025-06", "signals": []}],
+           "kg_extraction_triplets": [trip("EXPLOITED_VULNERABILITY", "Vulnerability", "CVE-2016-5195"),
+                                      trip("HAS_ROOT_CAUSE", "RootCause", "INSUFFICIENT_ENCRYPTION"),
+                                      trip("HAS_ROOT_CAUSE", "RootCause", "WEAK_ACCESS_CONTROL"),
+                                      trip("USED_MALWARE", "MalwareFamily", "BPFDoor", "claimed"),
+                                      trip("USED_BEHAVIOR", "AttackBehavior", "토큰 위조"),
+                                      trip("AFFECTED_ASSET", "Asset", "서버", "claimed")], "entities_extracted": []}
+    res = L.link_documents([doc], bb)
+    for d in res["docs"]:
+        for tt in d["kg_extraction_triplets"]:
+            tt["ontology_conformed"], tt["quote_verified"] = True, True
+    props = {"behaviors": {TM.norm("토큰 위조"): {"behavior": "토큰 위조", "status": "ai_suggested", "candidates": [
+        {"technique_id": "T1606", "confidence": "high", "evidence_strength": "direct", "evidence_quote": "q"}]}}}
+    g = G.build(res["docs"], res["incidents"], bb, TM.merge_records(props, {"behaviors": {}}))
+    cwe = _json.load(open(CQ.ROOT / "data" / "cwe_catalog.json", encoding="utf-8"))
+    with tempfile.TemporaryDirectory() as d:
+        G.write(g, Path(d))
+        nodes, edges = CQ.load_graph(Path(d))
+    # 질의: 설정의 관계 목록에서 만들고, 파이썬 실행 결과와 행 수가 맞는다
+    assert "[r:HAS_ROOT_CAUSE|EXPLOITED_WEAKNESS]" not in CQ.cypher_for("b") and "r:EXPLOITED_WEAKNESS|HAS_ROOT_CAUSE" in CQ.cypher_for("b")
+    assert "MAPPED_TO_TECHNIQUE" in CQ.cypher_for("c") and "MAPPED_TO_TECHNIQUE" not in CQ.cypher_for("a")
+    assert len(CQ.run_cq(nodes, edges, "a")) == 1 and len(CQ.run_cq(nodes, edges, "b")) == 2
+    c_rows = CQ.run_cq(nodes, edges, "c")
+    assert {r["relation"] for r in c_rows} == {"USED_MALWARE", "USED_BEHAVIOR", "MAPPED_TO_TECHNIQUE"}
+    assert next(r for r in c_rows if r["relation"] == "MAPPED_TO_TECHNIQUE")["behavior"] == "토큰 위조"
+    key = lambda aid, slot, state, status, ids="", inc="SK텔레콤": {"answer_id": aid, "incident": inc, "slot": slot, "slot_state": state,
+                                                                 "assertion_status": status, "answer": "문장", "standard_candidates": ids}
+    rows = CQ.compare([
+        key("1", "a", "answered", "confirmed", "CVE-2016-5195"),          # 번호와 확정 구분 모두 맞음
+        key("2", "a", "not_confirmed", "n/a"),                             # 확정된 답이 있어서 불일치
+        key("3", "b", "answered", "confirmed", "CWE-312"),                 # 상위 311이 INSUFFICIENT_ENCRYPTION 대응표에 있음
+        key("4", "b", "answered", "confirmed", "CWE-256"),                 # 대응표에 없고 넓은 상위(284)로만 닿아서 없음
+        key("5", "c", "answered", "claimed"),                              # BPFDoor가 주장이라 주장 항목은 있음
+        key("6", "c", "answered", "confirmed", "T1606"),                   # 기법 매핑이 확인 전이라 확정이 아님
+        key("7", "asset", "answered", "confirmed"),                        # 자산이 주장뿐이라 확정이 없음
+        key("8", "ref", "not_confirmed", "n/a"),                           # 답이 없는 칸은 일치
+        key("9", "a", "answered", "confirmed", "", "없는 사건"),             # 그래프에 없는 사건
+    ], nodes, edges, cwe)
+    v = {r["answer_id"]: r["verdict"] for r in rows}
+    assert v["1"] == "일치(번호 확인됨)" and v["2"] == "불일치(칸 상태)" and v["3"] == "일치(번호 확인됨)", v
+    assert v["4"] == "불일치(표준 번호)" and v["5"] == "상태 일치, 내용과 확정 구분은 사람 확인", v
+    assert v["6"] == "확정 구분 다름(그래프에 확정이 없음)" and v["7"] == "확정 구분 다름(그래프에 확정이 없음)", v
+    assert v["8"] == "일치(확정된 답 없음)" and v["9"] == "불일치(칸 상태)", v
+    claim = CQ.compare([key("10", "c", "answered", "claimed")], nodes, edges, cwe)[0]
+    only_conf = [e for e in edges if e["relation"] != "USED_MALWARE"]                      # 주장 항목(BPFDoor)을 빼면 주장이 없다
+    assert CQ.compare([key("11", "c", "answered", "claimed")], nodes, only_conf, cwe)[0]["verdict"] == "주장 항목이 그래프에 없음"
+    assert CQ._ancestors("CWE-312", cwe) >= {"CWE-311"} and "CWE-284" not in CQ._ancestors("CWE-262", cwe)
+    s = CQ.summary(rows)
+    assert s["rows"] == 9 and "cq.cypher" not in CQ.cypher_file() and CQ.cypher_file().count("MATCH (i:Incident)") == 6
+
 
 def main():
     # 1) 근거 문장 검사와 규칙 검사
@@ -515,6 +581,7 @@ def main():
     test_graph_export()
     test_incident_review()
     test_technique_mapping()
+    test_cq_check()
     print("파이프라인 자체 시험 통과")
 
 
