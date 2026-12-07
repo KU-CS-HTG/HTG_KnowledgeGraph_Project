@@ -706,6 +706,38 @@
           "note": ""
         }
       ]
+    },
+    "pc에 비정상 레지스트리 항목과 chrome 사용자 데이터 폴더 아래 dll(platform_experience_helper.dll)을 남김": {
+      "behavior": "PC에 비정상 레지스트리 항목과 Chrome 사용자 데이터 폴더 아래 DLL(platform_experience_helper.dll)을 남김",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-07",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1112",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "HKEY_CURRENT_USER\\Software\\Classes\\CLSID",
+          "note": ""
+        }
+      ]
+    },
+    "런처 설치 폴더의 log\\tinyget 아래에 비정상 다운로드 파일(약 205kb)을 남김": {
+      "behavior": "런처 설치 폴더의 log\\tinyget 아래에 비정상 다운로드 파일(약 205KB)을 남김",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-07",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1105",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "비정상 다운로드 파일 삭제",
+          "note": ""
+        }
+      ]
     }
   }
 }
