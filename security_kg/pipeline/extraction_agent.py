@@ -12,7 +12,7 @@ import concurrent.futures
 import json
 from pathlib import Path
 
-from conformance import check_entity, check_triplet
+from conformance import cap_assertion, check_entity, check_triplet
 from doc_text import extract_text
 from llm import DEFAULT_METADATA_MODEL, DEFAULT_MODEL, ClaudeClient
 from models import Document_Meta_Model, Entity_Extraction_Model, Kg_Extraction_Model
@@ -37,7 +37,7 @@ def process_document(doc_id: str, path: Path, client, model: str, metadata_model
         "text_chars": len(text),
         "models": {"extraction": model, "metadata": metadata_model},
         **meta.model_dump(),
-        "kg_extraction_triplets": [check_triplet(t.model_dump(), text) for t in triplets],
+        "kg_extraction_triplets": [cap_assertion(check_triplet(t.model_dump(), text), meta.source_type) for t in triplets],
         "entities_extracted": entities,
     }
 

@@ -36,6 +36,7 @@ ClimateKG 파이프라인을 보안 사고 분석에 적용하기 위한 `consts
 ## 확정/주장/추정 구분을 담는 방법
 
 - 사실(트리플렛)마다 `assertion_status`(`confirmed`, `claimed`, `inferred`)를 붙인다.
+  - **출처 유형 상한:** 보안 업체, 연구자, 언론, 공격자 주장 문서(`consts.SOURCE_TYPES_CAPPED_AT_CLAIMED`)에서 나온 관계는 피해 조직이나 당국이 확인하기 전까지 `confirmed`가 될 수 없다. 추출 직후 `conformance.cap_assertion`이 `confirmed`를 `claimed`로 낮추고 `assertion_capped_from`에 남긴다. 같은 사실을 피해 조직이나 당국의 문서가 말하면 그 문서에서 따로 `confirmed` 관계가 생긴다(관계는 문서마다 따로 둔다).
 - 문서마다 `source_type`(정부, 피해 조직, 보안 업체, 언론, 공격자 주장, 연구자)을 붙인다. 사실의 출처는 그 사실이 나온 문서이므로 별도의 `Claim` 노드는 두지 않았다.
 - 원본의 추출 스키마에는 이 칸이 없어서 **코드 수정이 필요하다**(아래).
 

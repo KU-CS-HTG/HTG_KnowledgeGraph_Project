@@ -69,7 +69,7 @@ def check(key=KEY, facts=FACTS):
             ok = (c in cwe if c.startswith("CWE-") else c in tech if c.startswith("T")
                   else c in soft if re.fullmatch(r"S\d{4}", c)
                   else (c + ",") in kev_text if c.startswith("CVE-")
-                  else c == "FORMER_INSIDER")
+                  else c in consts.ACTOR_ORIGIN_SEED)
             if not ok:
                 problems.append(f"{i}: 표준 후보 '{c}'가 뼈대 데이터에 없음")
         coverage.setdefault(r["incident"], set()).add(r["slot"])

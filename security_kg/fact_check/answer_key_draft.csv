@@ -24,6 +24,7 @@ AK-K07,쿠팡,ref,answered,"공격자 유형: 전직 직원(대체 인증을 직
 AK-F01,2026 금융권,a,not_confirmed,악용된 취약점은 확인하지 못했다,n/a,official_government,F3,,금융위가 사례별 연관성과 원인을 확인 중
 AK-F02,2026 금융권,b,not_confirmed,"사고의 확정된 원인은 확인하지 못했다. 전 금융권 체크리스트 점검의 주요 미흡사항(패치 미적용, EOS 시스템, 24시간 관제 미구축, 인증·인가 누락, MFA 미도입)은 점검 결과이지 이번 사고의 원인이 아니다",n/a,official_government,"F3,F9",,점검 결과를 (b)의 답으로 넣으면 안 된다. 미흡사항은 별도 기록으로만 둔다
 AK-F03,2026 금융권,c,answered,보안 업체 분석은 공격자 인프라에서 AI 자율형 침투 도구 ARTEX의 사용을 제시했다. 금융당국은 AI 해킹 가능성을 확인 중이고 금감원 전파 자료의 표기는 '추정'이다,claimed,security_vendor,"F2,F14,F17,F20",,"ATT&CK 소프트웨어 목록에 ARTEX는 없음(확인 범위: attack_software.csv). 업체 간 공격자 이름도 다르다(Unknown, TAG-217)"
-AK-F04,2026 금융권,ref,not_confirmed,"16개사 사례의 연관성, 동일 주체 여부는 확정되지 않았다",n/a,official_government,F7,,Campaign 묶음의 근거가 확정되지 않았다는 뜻. IP 겹침(F20)은 근거이지 확정이 아니다
+AK-F04,2026 금융권,ref,not_confirmed,"16개사 사례의 연관성, 동일 주체 여부는 확정되지 않았다",n/a,official_government,F7,,Campaign 묶음의 근거가 확정되지 않았다는 뜻. IP 겹침(F20)은 근거이지 확정이 아니다. 신한은행 한 곳의 공격자 유형은 이 행이 아니라 AK-F07이 다룬다
 AK-F05,2026 금융권,asset,answered,KB국민은행: 직원용 모바일 업무지원 시스템. 하나은행: 영업지원시스템,confirmed,affected_organization,"F4,F22",,침해된 시스템은 (a)(b)(c) 칸이 아니라 참고 정보이다. 기법이 아니라 자산
 AK-F06,2026 금융권,asset,not_confirmed,신한은행: 침해된 서비스 이름은 공지에 없음('일부 서비스'),n/a,affected_organization,F23,,'대출모집인용 비로그인 간편조회'는 언론과 위키가 전한 것이라 확정하지 않음
+AK-F07,2026 금융권,ref,answered,신한은행 사고의 공격자 유형: 외부(공지에 '외부의 비인가자'로 표기). 16개사가 같은 주체라는 뜻은 아니다,confirmed,affected_organization,F18,EXTERNAL,ActorOrigin 시드. 은행 한 곳의 공지이고 동일 주체 여부(AK-F04)와 별개다. 원문 표현 '외부의 비인가자'는 사실 확인표 F18 문구에 없고 신한은행 공지(FIN-05) 본문에서 확인했다

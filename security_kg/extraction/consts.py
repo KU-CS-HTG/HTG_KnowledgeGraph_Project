@@ -616,11 +616,16 @@ ACTOR_NAME_TYPES = ["threat_actor", "malware", "tool", "campaign", "organization
 # ──────────────────────────────────────────────────────────────────────────
 ASSERTION_STATUSES = {
     "confirmed": "Stated by the affected organization, an investigating authority or regulator, "
-                 "or backed by published technical findings.",
-    "claimed": "Asserted by the attacker or an interested party, or reported as 'according to X' "
+                 "or backed by technical findings that one of them published.",
+    "claimed": "Asserted by the attacker or an interested party, reported by a security vendor, researcher or news outlet "
+               "that the affected organization or an authority has not confirmed, or reported as 'according to X' "
                "without confirmation.",
     "inferred": "An analyst's or reporter's inference that is not attributed to an official finding.",
 }
+
+# 상한 규칙(결정 2026-12-07): 이 출처 유형의 문서에서 나온 관계는 피해 조직이나 당국이 확인하기 전까지 confirmed가 될 수 없다.
+# 같은 사실을 피해 조직이나 당국의 문서가 말하면 그 문서에서 따로 confirmed 관계가 생긴다(관계는 문서마다 따로 둔다).
+SOURCE_TYPES_CAPPED_AT_CLAIMED = ("security_vendor", "researcher", "media", "attacker_claim")
 
 SOURCE_TYPES = [
     "official_government",      # 정부·규제기관 발표

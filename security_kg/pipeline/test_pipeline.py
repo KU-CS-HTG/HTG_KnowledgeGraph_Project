@@ -562,6 +562,15 @@ def main():
         assert r["models"] == {"extraction": "m1", "metadata": "m2"}
         assert r["entities_extracted"][1]["issues"], "ID 형식이 아닌 개체를 표시하지 못함"
         assert run(docs, out, fake, "m1", "m2")["skipped_existing"] == 1      # 이어서 실행
+        # 출처 유형 상한: 보안 업체와 연구자 문서의 confirmed는 claimed로 낮추고, 피해 조직과 당국 문서는 그대로 둔다
+        vendor = FakeClient({"Document_Meta_Model": {"source_type": "security_vendor", "document_date": "2025-12",
+                                                      "incident_mentions": [{"name": "쿠팡 유출", "breached_org": "쿠팡", "signals": []}]},
+                             "Kg_Extraction_Model": [triplet(), triplet(assertion_status="inferred")],
+                             "Entity_Extraction_Model": [{"entity_instance": "CVE-2016-5195", "entity_type": "Vulnerability"}]})
+        out2 = Path(d, "out2"); run(docs, out2, vendor, "m1", "m2", max_workers=1)
+        v = json.loads((out2 / "CPG-01.json").read_text(encoding="utf-8"))["kg_extraction_triplets"]
+        assert [t["assertion_status"] for t in v] == ["claimed", "inferred"] and v[0]["assertion_capped_from"] == "confirmed" and "assertion_capped_from" not in v[1]
+        assert json.loads((out / "CPG-01.json").read_text(encoding="utf-8"))["kg_extraction_triplets"][0]["assertion_status"] == "confirmed"
     # 4) 글자 추출(html, hwpx)
     with tempfile.TemporaryDirectory() as d:
         h = Path(d, "a.html"); h.write_text("<html><script>x()</script><p>" + "본문 " * 80 + "</p></html>", encoding="utf-8")
