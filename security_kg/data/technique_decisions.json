@@ -641,6 +641,71 @@
           "note": ""
         }
       ]
+    },
+    "퇴사 전 재직 중 훔친 내부 보안 키로 3,300만 고객 계정의 기본 정보(이름, 이메일, 주소, 전화번호)에 접근": {
+      "behavior": "퇴사 전 재직 중 훔친 내부 보안 키로 3,300만 고객 계정의 기본 정보(이름, 이메일, 주소, 전화번호)에 접근",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-07",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1550",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "he accessed basic user data from 33 million customer accounts using a stolen security key",
+          "note": ""
+        }
+      ]
+    },
+    "artex와 claude code, codex, grok 작업공간을 결합한 ai 보조 공격을 수행": {
+      "behavior": "ARTEX와 Claude Code, Codex, Grok 작업공간을 결합한 AI 보조 공격을 수행",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-07",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1588.007",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "AI-assisted attack combining a customized ARTEX deployment with Claude Code, Codex, and Grok workspaces",
+          "note": "사람이 대체 기법으로 지정",
+          "specific_evidence": "사람 확인(Taegyu)"
+        }
+      ]
+    },
+    "점프 서버(38.244.50.120)를 모든 대상 접속의 기본 경로로 사용": {
+      "behavior": "점프 서버(38.244.50.120)를 모든 대상 접속의 기본 경로로 사용",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-07",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1090",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "served as the default route for connections to targets",
+          "note": ""
+        }
+      ]
+    },
+    "프로젝트마다 다른 출구 ip의 프록시와 ssh 터널로 주 서버와 대상 환경의 직접 연결을 줄임": {
+      "behavior": "프로젝트마다 다른 출구 IP의 프록시와 SSH 터널로 주 서버와 대상 환경의 직접 연결을 줄임",
+      "reviewed_by": "Taegyu",
+      "reviewed_at": "2026-12-07",
+      "attack_version": "20.1",
+      "status": "human_confirmed",
+      "candidates": [
+        {
+          "technique_id": "T1090",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "helping limit direct connections between the primary work server and target environments",
+          "note": ""
+        }
+      ]
     }
   }
 }
