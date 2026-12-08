@@ -30,8 +30,9 @@ from measurement_groups import NONBLOCKING_REVIEWS  # noqa: E402
 _NUM = r"\d[\d,]*(?:\.\d+)?"
 _KO_SMALL = {"천": 1_000, "백": 100}
 _KO_BIG = {"만": 10_000, "억": 100_000_000, "조": 1_000_000_000_000}
-_EN_SCALE = {"thousand": 1e3, "million": 1e6, "billion": 1e9, "trillion": 1e12}
-_TOKEN = re.compile(rf"({_NUM})|([천백만억조])|\b(thousand|million|billion|trillion)\b", re.I)
+_EN_SCALE = {"thousand": 1e3, "million": 1e6, "billion": 1e9, "trillion": 1e12, "k": 1e3, "m": 1e6, "mn": 1e6, "bn": 1e9, "tn": 1e12}
+# 영어 약어(`$408m`, `23M`, `1.5bn`)는 숫자에 바로 붙은 k, m, mn, bn, tn만 읽는다(b는 바이트와 헷갈려 제외). 뒤에 영문자가 붙으면(예: 9.82MB) 읽지 않는다
+_TOKEN = re.compile(rf"({_NUM})|([천백만억조])|\b(thousand|million|billion|trillion)\b|(?<=\d)(mn|bn|tn|[km])(?![A-Za-z])", re.I)
 _BYTES = {"B": 1, "KB": 1e3, "MB": 1e6, "GB": 1e9, "TB": 1e12, "PB": 1e15}   # 십진 단위로 계산한다
 
 _QUALIFIER_PATTERNS = [   # 먼저 맞는 것이 이긴다
@@ -71,7 +72,7 @@ def _parse_number_span(text: str):
                 total += section * _KO_BIG[ch]
                 section, num = 0.0, None
         else:
-            en_mult = _EN_SCALE[m.group(3).lower()]
+            en_mult = _EN_SCALE[(m.group(3) or m.group(4)).lower()]
             base = num
             num = None
             break
@@ -255,6 +256,9 @@ def self_test() -> None:
     assert q("1억 2,300만 명")["value"] == 123_000_000
     assert q("3천5백만 건")["value"] == 35_000_000
     assert q("1.5억 건")["value"] == 150_000_000
+    assert q("$408m")["value"] == 408_000_000 and q("$408m")["currency"] == "USD"                       # 영어 약어
+    assert q("23M users")["value"] == 23_000_000 and q("1.5bn")["value"] == 1_500_000_000 and q("12k")["value"] == 12_000
+    assert q("9.82MB")["value"] == 9_820_000 and q("9.82MB")["unit_kind"] == "bytes"                  # MB는 약어로 읽지 않는다
     # 2) 정확도 표현
     assert q("약 3,367만 건")["qualifier"] == "approx"
     assert q("3,000만 건 이상")["qualifier"] == "lower_bound"
