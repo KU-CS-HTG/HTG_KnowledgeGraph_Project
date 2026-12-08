@@ -793,6 +793,7 @@ MEASUREMENT_REVIEW_REASONS = {
     "raw_not_in_evidence": "원문 수치 문자열이 근거 문장에 없음(추출 오류 가능성)",
     "unknown_metric": "정의되지 않은 지표 이름이라 other로 바꿈",
     "unknown_basis": "정의되지 않은 기준 값이라 unspecified로 바꿈",
+    "unknown_group": "확정된 집단 목록(data/measurement_groups.json)에 없는 집단 이름. 비교는 하되 사람이 목록에 올린다(measurement_groups.py)",
 }
 MEASUREMENT_NOT_MENTIONED_TEXT = "확인되지 않음: 처리한 문서 {n}개 중 수치 언급 없음"
 

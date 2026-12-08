@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "extraction"))
 import consts  # noqa: E402
+from measurement_groups import NONBLOCKING_REVIEWS  # noqa: E402
 
 _NUM = r"\d[\d,]*(?:\.\d+)?"
 _KO_SMALL = {"천": 1_000, "백": 100}
@@ -160,6 +161,8 @@ def normalize_measurement(rec: dict) -> dict:
         out["assertion_capped_from"] = "confirmed"          # 관계와 같은 규칙: 업체·연구자·언론·공격자 주장은 당사자나 당국이 확인하기 전에는 확정으로 두지 않는다
         out["assertion_status"] = "claimed"
     out["group"] = (rec.get("group") or "").strip()
+    if "unknown_group" in (rec.get("review") or []):                 # 집단 이름 정규화(measurement_groups.py)가 붙인 표시는 다시 계산하지 않고 유지한다
+        out["review"].append("unknown_group")
     basis = rec.get("basis") or consts.MEASUREMENT_DEFAULT_BASIS
     if basis not in consts.MEASUREMENT_BASES:
         out["review"].append("unknown_basis")
@@ -205,7 +208,7 @@ def summarize_measurements(records: list[dict], incident: str, n_documents: int)
     out = []
     for key, items in groups.items():
         items.sort(key=lambda r: (consts.ASSERTION_RANK.get(r["assertion_status"], 9), r.get("as_of") or ""))
-        usable = [r for r in items if r["value"] is not None and not r["review"]]
+        usable = [r for r in items if r["value"] is not None and not [x for x in r["review"] if x not in NONBLOCKING_REVIEWS]]
         values = [v for r in usable for v in (r["value"], r["value_high"]) if v is not None]
         out.append({
             "metric": key[0], "unit_kind": key[1], "currency": key[2], "group": key[3], "basis": key[4], "rows": items,
