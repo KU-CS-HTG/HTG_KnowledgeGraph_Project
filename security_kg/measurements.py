@@ -29,10 +29,10 @@ from measurement_groups import NONBLOCKING_REVIEWS  # noqa: E402
 
 _NUM = r"\d[\d,]*(?:\.\d+)?"
 _KO_SMALL = {"천": 1_000, "백": 100}
-_KO_BIG = {"만": 10_000, "억": 100_000_000, "조": 1_000_000_000_000}
+_KO_BIG = {"만": 10_000, "억": 100_000_000, "조": 1_000_000_000_000, "万": 10_000, "億": 100_000_000, "兆": 1_000_000_000_000}   # 일본어 万·億·兆도 같은 값
 _EN_SCALE = {"thousand": 1e3, "million": 1e6, "billion": 1e9, "trillion": 1e12, "k": 1e3, "m": 1e6, "mn": 1e6, "bn": 1e9, "tn": 1e12}
 # 영어 약어(`$408m`, `23M`, `1.5bn`)는 숫자에 바로 붙은 k, m, mn, bn, tn만 읽는다(b는 바이트와 헷갈려 제외). 뒤에 영문자가 붙으면(예: 9.82MB) 읽지 않는다
-_TOKEN = re.compile(rf"({_NUM})|([천백만억조])|\b(thousand|million|billion|trillion)\b|(?<=\d)(mn|bn|tn|[km])(?![A-Za-z])", re.I)
+_TOKEN = re.compile(rf"({_NUM})|([천백만억조万億兆])|\b(thousand|million|billion|trillion)\b|(?<=\d)(mn|bn|tn|[km])(?![A-Za-z])", re.I)
 _BYTES = {"B": 1, "KB": 1e3, "MB": 1e6, "GB": 1e9, "TB": 1e12, "PB": 1e15}   # 십진 단위로 계산한다
 
 _QUALIFIER_PATTERNS = [   # 먼저 맞는 것이 이긴다
@@ -85,17 +85,17 @@ def _detect_unit(text: str):
     """(unit_kind, currency). 읽지 못하면 (None, None)."""
     if re.search(r"\$|USD|달러|dollars?\b", text, re.I):
         return "money", "USD"
-    if re.search(r"KRW|원(?![가-힣])|\bwon\b", text, re.I):
+    if re.search(r"KRW|원(?![가-힣])|ウォン|\bwon\b", text, re.I):
         return "money", "KRW"
     if re.search(r"EUR|유로|euros?\b", text, re.I):
         return "money", "EUR"
-    if re.search(r"JPY|엔(?![가-힣])|\byen\b", text, re.I):
+    if re.search(r"JPY|엔(?![가-힣])|円|\byen\b", text, re.I):
         return "money", "JPY"
     if re.search(r"(?<![A-Za-z])(PB|TB|GB|MB|KB)(?![A-Za-z])", text, re.I):
         return "bytes", None
-    if re.search(r"명(?![가-힣])|\b(people|persons|users|customers|individuals|subscribers)\b", text, re.I):
+    if re.search(r"명(?![가-힣])|人|\b(people|persons|users|customers|individuals|subscribers)\b", text, re.I):
         return "people", None
-    if re.search(r"건(?![가-힣])|\brecords?\b|\bentries\b|\brows\b|\baccounts?\b|계정(?![가-힣])", text, re.I):
+    if re.search(r"건(?![가-힣])|件|\brecords?\b|\bentries\b|\brows\b|\baccounts?\b|계정(?![가-힣])", text, re.I):
         return "records", None
     return None, None
 
@@ -259,6 +259,8 @@ def self_test() -> None:
     assert q("$408m")["value"] == 408_000_000 and q("$408m")["currency"] == "USD"                       # 영어 약어
     assert q("23M users")["value"] == 23_000_000 and q("1.5bn")["value"] == 1_500_000_000 and q("12k")["value"] == 12_000
     assert q("9.82MB")["value"] == 9_820_000 and q("9.82MB")["unit_kind"] == "bytes"                  # MB는 약어로 읽지 않는다
+    assert q("26,957,749件")["value"] == 26_957_749 and q("26,957,749件")["unit_kind"] == "records"          # 일본어 件·万·億
+    assert q("約2,700万件")["value"] == 27_000_000 and q("1,347億9,100万ウォン")["value"] == 134_791_000_000 and q("1,347億9,100万ウォン")["currency"] == "KRW"
     # 2) 정확도 표현
     assert q("약 3,367만 건")["qualifier"] == "approx"
     assert q("3,000만 건 이상")["qualifier"] == "lower_bound"

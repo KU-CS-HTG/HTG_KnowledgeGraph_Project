@@ -931,6 +931,270 @@
       "proposed_by": "claude-code-session",
       "proposed_at": "2026-12-07",
       "attack_version": "20.1"
+    },
+    "재직 당시 관리하던 이용자 인증 시스템의 서명키를 탈취해 전자 출입증을 위·변조하고 인증체계를 통과": {
+      "behavior": "재직 당시 관리하던 이용자 인증 시스템의 서명키를 탈취해 전자 출입증을 위·변조하고 인증체계를 통과",
+      "status": "ai_suggested",
+      "candidates": [
+        {
+          "technique_id": "T1552.004",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "쿠팡 전 직원은 재직 당시 관리하던 이용자 인증 시스템의 서명키를 탈취한 후 이를 활용해 ‘전자 출입증’을 위·변조해 쿠팡 인증체계를 통과했다",
+          "specific_evidence": "서명키를 탈취"
+        },
+        {
+          "technique_id": "T1606",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "쿠팡 전 직원은 재직 당시 관리하던 이용자 인증 시스템의 서명키를 탈취한 후 이를 활용해 ‘전자 출입증’을 위·변조해 쿠팡 인증체계를 통과했다",
+          "specific_evidence": "전자 출입증을 위·변조"
+        }
+      ],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "위·변조한 전자 출입증으로 본격적인 공격 전 사전 테스트를 진행": {
+      "behavior": "위·변조한 전자 출입증으로 본격적인 공격 전 사전 테스트를 진행",
+      "status": "no_match",
+      "candidates": [],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "자동화된 웹크롤링 공격 도구로 2313개 ip를 이용해 대규모 정보를 유출": {
+      "behavior": "자동화된 웹크롤링 공격 도구로 2313개 IP를 이용해 대규모 정보를 유출",
+      "status": "ai_suggested",
+      "candidates": [
+        {
+          "technique_id": "T1119",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "자동화된 웹크롤링 공격 도구를 이용해 대규모 정보를 유출했다",
+          "specific_evidence": "자동화된 웹크롤링 공격 도구"
+        }
+      ],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "a former employee stole a security key and gained unauthorised access to customer accounts": {
+      "behavior": "a former employee stole a security key and gained unauthorised access to customer accounts",
+      "status": "ai_suggested",
+      "candidates": [
+        {
+          "technique_id": "T1552.004",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "a former employee, who was a Chinese national, stole a security key and gained unauthorised access to",
+          "specific_evidence": "stole a security key"
+        }
+      ],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "해외 서버를 경유한 미상의 접속자가 고객 db에 무단 접근해 정보를 탈취(2025-06-24부터)": {
+      "behavior": "해외 서버를 경유한 미상의 접속자가 고객 DB에 무단 접근해 정보를 탈취(2025-06-24부터)",
+      "status": "no_match",
+      "candidates": [],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "레벨 인피니트 공식 cdn의 javascript 파일 4개에 짧은 명령어를 끼워 넣어 공격자 주소(insightjs.com)의 스크립트를 불러오게 변조": {
+      "behavior": "레벨 인피니트 공식 CDN의 JavaScript 파일 4개에 짧은 명령어를 끼워 넣어 공격자 주소(insightjs.com)의 스크립트를 불러오게 변조",
+      "status": "ai_suggested",
+      "candidates": [
+        {
+          "technique_id": "T1195",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "정상 파일 속에 짧은 명령어를 끼워 넣어, 런처가 이 파일을 실행하면 공격자가 마련한 외부 주소",
+          "specific_evidence": "공식 CDN 파일에 명령어를 끼워 넣음"
+        },
+        {
+          "technique_id": "T1659",
+          "confidence": "low",
+          "evidence_strength": "inferred",
+          "evidence_quote": "정상 파일 속에 짧은 명령어를 끼워 넣어, 런처가 이 파일을 실행하면 공격자가 마련한 외부 주소"
+        }
+      ],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "insightjs.com 도메인이 등록된 뒤(gmt 2026-09-27 01:59) 약 5시간 후부터 공식 cdn 파일이 바뀌기 시작": {
+      "behavior": "insightjs.com 도메인이 등록된 뒤(GMT 2026-09-27 01:59) 약 5시간 후부터 공식 CDN 파일이 바뀌기 시작",
+      "status": "ai_suggested",
+      "candidates": [
+        {
+          "technique_id": "T1583.001",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "GMT 기준 1시 59분에 공격자 서버로 쓰인",
+          "specific_evidence": "도메인이 등록됐고"
+        }
+      ],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "불러온 스크립트가 런처의 다운로드 기능으로 공격자 서버에서 insight.bundle을 받아 실행": {
+      "behavior": "불러온 스크립트가 런처의 다운로드 기능으로 공격자 서버에서 insight.bundle을 받아 실행",
+      "status": "ai_suggested",
+      "candidates": [
+        {
+          "technique_id": "T1105",
+          "confidence": "high",
+          "evidence_strength": "direct",
+          "evidence_quote": "불러온 스크립트는 런처가 원래 갖고 있는 다운로드 기능을 이용해 공격자 서버에서",
+          "specific_evidence": "공격자 서버에서 파일을 받음"
+        }
+      ],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "원격 제어 에이전트가 exec 명령으로 이용자 계정 권한의 임의 프로그램 실행": {
+      "behavior": "원격 제어 에이전트가 exec 명령으로 이용자 계정 권한의 임의 프로그램 실행",
+      "status": "ai_suggested",
+      "candidates": [
+        {
+          "technique_id": "T1059",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "어떤 프로그램이든 실행하고 결과를 돌려받는 명령으로, 이용자",
+          "specific_evidence": "어떤 프로그램이든 실행"
+        }
+      ],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "chrome이 불러가는 dll을 심어 런처를 꺼도 크롬이 켜질 때마다 계속 작동": {
+      "behavior": "Chrome이 불러가는 DLL을 심어 런처를 꺼도 크롬이 켜질 때마다 계속 작동",
+      "status": "ai_suggested",
+      "candidates": [
+        {
+          "technique_id": "T1546.015",
+          "confidence": "low",
+          "evidence_strength": "inferred",
+          "evidence_quote": "이 DLL은 런처를 꺼도 크롬이 켜질 때마다 계속 작동합니다",
+          "specific_evidence": "HKCU CLSID 키 삭제 안내와 DLL 지속 동작에서 추정"
+        }
+      ],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "일부 게임 서비스에 쓰이던 도메인(insightjs.com)이 제3자에게 탈취됨(2026-09-27)": {
+      "behavior": "일부 게임 서비스에 쓰이던 도메인(insightjs.com)이 제3자에게 탈취됨(2026-09-27)",
+      "status": "ai_suggested",
+      "candidates": [
+        {
+          "technique_id": "T1584.001",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "도메인이 제3자에게 탈취됐다",
+          "specific_evidence": "제3자에게 탈취"
+        },
+        {
+          "technique_id": "T1583.001",
+          "confidence": "low",
+          "evidence_strength": "implied",
+          "evidence_quote": "도메인이 제3자에게 탈취됐다"
+        }
+      ],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "pc 런처가 내려받는 공식 cdn의 스크립트 파일 4개를 변조(2026-09-27)": {
+      "behavior": "PC 런처가 내려받는 공식 CDN의 스크립트 파일 4개를 변조(2026-09-27)",
+      "status": "ai_suggested",
+      "candidates": [
+        {
+          "technique_id": "T1195",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "PC 런처가 내려받는 공식 콘텐츠전송네트워크(CDN)의 스크립트 파일 4개가 변조됐다"
+        }
+      ],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "변조된 스크립트를 통해 악성 프로그램 배포 시작(2026-10-30)": {
+      "behavior": "변조된 스크립트를 통해 악성 프로그램 배포 시작(2026-10-30)",
+      "status": "ai_suggested",
+      "candidates": [
+        {
+          "technique_id": "T1105",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "해당 스크립트를 통한 악성 프로그램 배포가 시작됐다"
+        }
+      ],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "악성코드로 유심 관련 일부 정보가 유출된 것으로 의심되는 정황(2025-04-19 인지)": {
+      "behavior": "악성코드로 유심 관련 일부 정보가 유출된 것으로 의심되는 정황(2025-04-19 인지)",
+      "status": "no_match",
+      "candidates": [],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "2021년부터 해커가 sk텔레콤을 공격": {
+      "behavior": "2021년부터 해커가 SK텔레콤을 공격",
+      "status": "no_match",
+      "candidates": [],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "타 서버에 평문으로 저장된 hss 관리서버 계정정보를 활용해 hss 관리서버 및 hss를 감염": {
+      "behavior": "타 서버에 평문으로 저장된 HSS 관리서버 계정정보를 활용해 HSS 관리서버 및 HSS를 감염",
+      "status": "ai_suggested",
+      "candidates": [
+        {
+          "technique_id": "T1078",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "공격자가 동 계정정보를 활용해 HSS 관리서버 및 HSS를 감염시킨 것으로 확인됐다",
+          "specific_evidence": "계정정보를 활용해 HSS 관리서버 감염"
+        },
+        {
+          "technique_id": "T1552.001",
+          "confidence": "medium",
+          "evidence_strength": "implied",
+          "evidence_quote": "공격자가 동 계정정보를 활용해 HSS 관리서버 및 HSS를 감염시킨 것으로 확인됐다",
+          "specific_evidence": "평문으로 저장된 계정정보"
+        }
+      ],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "약 3년간 중핵 시스템에 잠복한 사이버 공격": {
+      "behavior": "약 3년간 중핵 시스템에 잠복한 사이버 공격",
+      "status": "no_match",
+      "candidates": [],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
+    },
+    "imsi와 암호키 등 usim 인증 데이터를 표적으로 삼음": {
+      "behavior": "IMSI와 암호키 등 USIM 인증 데이터를 표적으로 삼음",
+      "status": "no_match",
+      "candidates": [],
+      "proposed_by": "claude-code-session",
+      "proposed_at": "2026-12-08",
+      "attack_version": "20.1"
     }
   }
 }

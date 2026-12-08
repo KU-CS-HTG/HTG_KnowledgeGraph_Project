@@ -31,6 +31,8 @@ INC-SK텔레콤-202504
     26,960,000 (approx) | "약 2,696만 건" | official_government, confirmed, 2025-08-28, SKT-02
     26,960,000 (approx) | "약 2696만 건" | media, claimed(상한 적용), 2025-07-04, SKT-04
     26,960,000 (exact) | "2696만건" | media, claimed(상한 적용), 2025-07-04, SKT-05
+    26,957,749 (exact) | "26,957,749件" | security_vendor, claimed(상한 적용), 2025-08-08, SKT-07
+    → 출처 간 차이: 26,957,749 ~ 26,960,000. 어느 쪽이 맞는지는 판정하지 않는다
   [affected_records] (records) 집단=유심 인증키(Ki) 구분=total
     26,144,363 (exact) | "26,144,363건" | official_government, confirmed, 2025-08-28, SKT-02
   [affected_records] (records) 집단=계정 기준 구분=total
@@ -54,7 +56,7 @@ INC-unknown-org-202611: 확인되지 않음: 처리한 문서 1개 중 수치 �
 ```
 
 ```
-INC-레벨인피니트-202611: 확인되지 않음: 처리한 문서 5개 중 수치 언급 없음
+INC-레벨인피니트-202611: 확인되지 않음: 처리한 문서 7개 중 수치 언급 없음
 ```
 
 ```
