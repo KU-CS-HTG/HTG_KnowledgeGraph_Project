@@ -200,6 +200,9 @@ def link_entity(etype: str, instance: str, bb: Backbone, matcher: SemanticMatche
 
 def _from_decision(etype: str, inst: str, h: dict) -> dict:
     extra = {"decided_by": h["by"], "decided_at": h["at"], "decision_note": h.get("note", "")}
+    if h["decision"] == "link" and etype == "Campaign":              # 캠페인은 뼈대가 없어 다른 캠페인 노드에 합친다. 그래프 키는 대상 이름을 따른다
+        return _link("new_confirmed", etype, inst, "human_decision", node_id=h["node_id"], node_name=h.get("node_name", "") or h["node_id"],
+                     reason="human_merged_into_campaign", merged_into=h["node_id"], **extra)
     if h["decision"] == "link":
         return _link("linked", etype, inst, "human_decision", h["node_id"], h.get("node_name", ""), **extra)
     if h["decision"] == "new":
@@ -315,13 +318,41 @@ def link_documents(docs: list[dict], bb: Backbone, matcher: SemanticMatcher | No
                                for m in d.get("measurements", [])]
         out["link_summary"] = _summary(out)
         linked_docs.append(out)
+    _campaign_candidates(linked_docs, queue)
     return {"docs": linked_docs, "incidents": res["incidents"], "incident_review_queue": res["review_queue"],
             "incident_review_rows": IR.build_rows(res, mentions) if mentions else [],
             "entity_review_queue": sorted(queue.values(), key=lambda r: (r["entity_type"], r["instance"])),
             "new_nodes": sorted(nodes.values(), key=lambda n: (n["entity_type"], n["instance"]))}
 
 
-REVIEW_NEW_TYPES = {"MalwareFamily", "ThreatActor", "RootCause", "Organization", "Product"}     # 뼈대나 시드와 비교할 수 있는 종류의 새 노드는 사람이 본다
+def _campaign_candidates(docs: list[dict], queue: dict) -> None:
+    """캠페인은 이름이 달라도 같은 것일 수 있고 범위가 다를 수도 있어서(공격 도구 중심 작전 vs 한 해 사고 전체) 자동으로 합치지 않는다.
+    같은 실행의 다른 캠페인을 후보로 붙여 사람이 보게 한다. 비교할 다른 캠페인이 없으면 줄을 만들지 않는다."""
+    import difflib
+    members: dict[str, set] = {}
+    shown: dict[str, str] = {}
+    for d in docs:
+        for t in d.get("kg_extraction_triplets", []):
+            if t["relation"] != "PART_OF_CAMPAIGN" or t["target_link"]["status"] == "excluded":
+                continue
+            tl = t["target_link"]
+            k = actors.norm(tl.get("node_name") or tl["instance"]) if tl.get("merged_into") else actors.norm(tl["instance"])
+            shown.setdefault(k, tl.get("node_name") or tl["instance"])
+            members.setdefault(k, set()).add(t["source_link"].get("node_id") or t["source_entity_instance"])
+    for key in [k for k in queue if k[0] == "Campaign"]:
+        others = [k for k in shown if k != key[1]]
+        if not others:
+            del queue[key]                                               # 비교 대상이 없으면 물을 것이 없다
+            continue
+        mine = members.get(key[1], set())
+        cands = [{"id": shown[o], "name": shown[o], "shared_incidents": len(mine & members[o]),
+                  "name_similarity": round(difflib.SequenceMatcher(None, key[1], o).ratio(), 2)} for o in others]
+        cands.sort(key=lambda c: (-c["shared_incidents"], -c["name_similarity"]))
+        queue[key]["candidates"] = json.dumps(cands[:3], ensure_ascii=False)
+        queue[key]["reason"] = "campaign_scope_may_differ_ask_human"
+
+
+REVIEW_NEW_TYPES = {"MalwareFamily", "ThreatActor", "RootCause", "Organization", "Product", "Campaign"}     # 뼈대나 시드와 비교할 수 있는 종류의 새 노드는 사람이 본다
 
 
 def _collect(lk: dict, doc_id: str, evidence: str, queue: dict, nodes: dict) -> None:

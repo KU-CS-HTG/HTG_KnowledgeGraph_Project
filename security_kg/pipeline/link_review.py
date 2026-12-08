@@ -68,6 +68,26 @@ def apply_sheet(rows: list[dict], decisions: dict, bb: L.Backbone, by: str, toda
             report["pending"].append(n)
             continue
         node_id = node_name = ""
+        if decision == "link" and etype == "Campaign":                   # 캠페인은 같은 행의 후보 이름 중 하나에만 합칠 수 있다
+            target = (r.get("judge_id") or "").strip()
+            try:
+                names = {LD.norm(c.get("name", "")): c["name"] for c in json.loads(r.get("candidates") or "[]")}
+            except ValueError:
+                names = {}
+            if LD.norm(target) not in names:
+                report["problems"].append(f"행 {n}: judge_id에 후보 캠페인 이름 중 하나를 적어야 함 ({', '.join(names.values()) or '후보 없음'})")
+                continue
+            node_id = node_name = names[LD.norm(target)]
+            prev = LD.lookup(decisions, "Campaign", node_id)
+            if prev and prev["decision"] == "link":
+                report["problems"].append(f"행 {n}: 대상 캠페인 '{node_id}'이(가) 이미 다른 캠페인에 합쳐져 있음")
+                continue
+            if LD.norm(node_id) == LD.norm(inst):
+                report["problems"].append(f"행 {n}: 자기 자신에는 합칠 수 없음")
+                continue
+            changed = LD.record(decisions, etype, inst, decision, node_id, node_name, by, today, note)
+            report["applied" if changed else "unchanged"].append(n)
+            continue
         if decision == "link":
             target = (r.get("judge_id") or "").strip() or (r.get("suggested_id") or "").strip()
             ok, info = LD.validate_target(etype, target, bb)
