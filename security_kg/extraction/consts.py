@@ -316,6 +316,14 @@ ROOT_CAUSE_ASSIGNMENT_RULES = [
 # 전문가 검토 의견의 후보에서 범위 표기(GV.SC-01~10, RS.MA-01~05)는 구별하는 힘이 없어 카테고리 단위(GV.SC, RS.MA)만 두었다.
 # ID가 공식 파일에 있는지는 nist_catalog.py가 확인한다(2026-11-26: CSF 2.0과 800-53 Rev. 5.2.0 OSCAL 목록에서 모두 존재 확인).
 # **존재 확인은 적합성 확인이 아니다.** mapping_status는 후보(candidate) → 확정(confirmed) 또는 기각(rejected)이며, 확정은 사람이 검토해야 한다(검토자와 검토일 필수).
+
+# 하위 시드의 NIST 후보(제안). 아직 사람이 판정하지 않았으므로 ROOT_CAUSE_STANDARD_MAP에는 넣지 않는다.
+# 검토표(data/nist_candidate_review_children.csv)에서 Taegyu가 판정한 뒤에만 대응표로 옮긴다.
+ROOT_CAUSE_NIST_PROPOSED = {
+    "CREDENTIAL_LIFECYCLE_FAILURE": {"nist_csf": ["PR.AA-01", "ID.AM-08"], "nist_800_53": ["IA-5", "AC-2", "AC-2(3)", "PS-4"]},
+    "CREDENTIAL_INSECURE_STORAGE": {"nist_csf": ["PR.DS-01", "PR.AA-01"], "nist_800_53": ["SC-28", "IA-5", "IA-5(6)", "SC-12"]},
+}
+
 ROOT_CAUSE_STANDARD_MAP = {
     "UNPATCHED_KNOWN_VULNERABILITY": {"nist_csf": ["PR.PS-02"], "nist_800_53": ["SI-2", "CM-3"],
                                       "nist_partial": ["ID.RA-01", "ID.RA-05", "RA-5"],

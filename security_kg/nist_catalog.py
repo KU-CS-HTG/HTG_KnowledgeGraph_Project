@@ -205,6 +205,27 @@ def review_rows(catalog: dict, standard_map: dict | None = None, meanings: dict 
     return rows
 
 
+CHILD_REVIEW_PATH = HERE / "data" / "nist_candidate_review_children.csv"
+
+
+def proposed_review_rows(catalog: dict, proposed: dict | None = None, standard_map: dict | None = None) -> list[dict]:
+    """아직 대응표에 넣지 않은 제안 후보(ROOT_CAUSE_NIST_PROPOSED)의 검토표 행. 같은 번호를 쓰는 다른 시드도 알려 준다."""
+    proposed = consts.ROOT_CAUSE_NIST_PROPOSED if proposed is None else proposed
+    standard_map = consts.ROOT_CAUSE_STANDARD_MAP if standard_map is None else standard_map
+    rows = []
+    for seed, m in proposed.items():
+        for key, field in (("csf_2_0", "nist_csf"), ("sp800_53_rev5", "nist_800_53")):
+            for i in m[field]:
+                info = catalog[key]["ids"][i]
+                others = [s for s, sm in standard_map.items() if s != seed and i in list(sm["nist_csf"]) + list(sm["nist_800_53"]) + list(sm.get("nist_partial", []))]
+                rows.append({"행": len(rows) + 2, "root_cause": seed, "meaning": consts.ROOT_CAUSE_MEANING.get(seed, ""),
+                             "failure_nature": consts.ROOT_CAUSE_ATTRIBUTES.get(seed, {}).get("failure_nature") or "미정",
+                             "standard": STANDARD_NAMES[key], "id": i, "kind": info["type"],
+                             "official_title": info.get("title", ""), "official_statement": info.get("statement", ""),
+                             "also_used_by": "; ".join(others), "judge_fit": "", "judge_note": ""})
+    return rows
+
+
 def has_judgments(path=REVIEW_PATH) -> bool:
     import csv
     p = Path(path)
@@ -355,6 +376,13 @@ def main():
         res = build(sys.argv[i + 1], sys.argv[i + 2])
     else:
         res = json.loads(OUT.read_text(encoding="utf-8"))
+    if "--child-review-sheet" in sys.argv:
+        try:
+            rows = proposed_review_rows(res)
+            write_review(rows, CHILD_REVIEW_PATH, force="--force" in sys.argv)
+            print(f"하위 시드 검토표를 만들었습니다: {CHILD_REVIEW_PATH} ({len(rows)}행)")
+        except FileExistsError as e:
+            print("검토표를 만들지 않았습니다:", e)
     if "--review-sheet" in sys.argv:
         try:
             write_review(review_rows(res), force="--force" in sys.argv)
