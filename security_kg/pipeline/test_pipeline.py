@@ -521,6 +521,54 @@ def test_cq_check():
     assert s["rows"] == 9 and "cq.cypher" not in CQ.cypher_file() and CQ.cypher_file().count("MATCH (i:Incident)") == 6
 
 
+def test_campaign_review():
+    """캠페인은 이름이 달라도 자동으로 합치지 않고 사람이 본다. 비교 대상이 없으면 묻지 않고, 판정은 이름 단위로 이어지며, 그래프에서 한 노드가 된다."""
+    import link_decisions as LD
+    import entity_linking as L
+    import graph_export as G
+    import link_review as R
+
+    bb = L.Backbone.load()
+    bb.link_decisions = LD.empty()
+    bb.incident_decisions = __import__("incident_review").empty()
+
+    def doc(doc_id, camp, inc="사건 X", org="SK텔레콤"):
+        return {"doc_id": doc_id, "source_type": "media", "document_date": "2025-06", "entities_extracted": [],
+                "incident_mentions": [{"name": inc, "breached_org": org, "headline_date": "2025-06", "signals": []}],
+                "kg_extraction_triplets": [{"source_entity_instance": inc, "source_entity_type": "Incident", "relation": "PART_OF_CAMPAIGN",
+                                            "target_entity_instance": camp, "target_entity_type": "Campaign", "assertion_status": "claimed",
+                                            "evidence_quote": "q", "ontology_conformed": True, "quote_verified": True}]}
+    one = L.link_documents([doc("A", "ARTEX 캠페인")], bb)
+    assert not [r for r in one["entity_review_queue"] if r["entity_type"] == "Campaign"]          # 캠페인이 하나뿐이면 물을 것이 없다
+    two = L.link_documents([doc("A", "ARTEX 캠페인"), doc("B", "2026 금융권 사건군", inc="사건 Y", org="KB국민은행"), doc("C", "artex  캠페인")], bb)
+    q = {r["instance"]: r for r in two["entity_review_queue"] if r["entity_type"] == "Campaign"}
+    assert set(q) == {"ARTEX 캠페인", "2026 금융권 사건군"}                                      # 이름이 완전히 같은 것(공백, 대소문자)은 한 줄
+    assert q["ARTEX 캠페인"]["status"] == "new_pending" and "2026 금융권 사건군" in q["ARTEX 캠페인"]["candidates"]
+    g = G.build(two["docs"], two["incidents"], bb)
+    assert len([k for k in g.nodes if k.startswith("Campaign:")]) == 2                              # 판정 전에는 합치지 않는다
+
+    rows = [{"행": "2", "entity_type": "Campaign", "instance": "2026 금융권 사건군", "judge": "연결", "judge_id": "존재하지 않는 캠페인", "candidates": q["2026 금융권 사건군"]["candidates"]}]
+    dec = LD.empty()
+    rep = R.apply_sheet(rows, dec, bb, "T", "2026-12-08")
+    assert rep["problems"] and not dec["decisions"]                                                   # 후보에 없는 이름에는 합칠 수 없다
+    rows[0]["judge_id"] = "ARTEX 캠페인"
+    rep = R.apply_sheet(rows, dec, bb, "T", "2026-12-08")
+    assert rep["applied"] == ["2"] and not rep["problems"]
+    rows2 = [{"행": "2", "entity_type": "Campaign", "instance": "ARTEX 캠페인", "judge": "연결", "judge_id": "2026 금융권 사건군",
+              "candidates": json.dumps([{"name": "2026 금융권 사건군"}], ensure_ascii=False)}]
+    assert R.apply_sheet(rows2, dec, bb, "T", "2026-12-08")["problems"]                               # 이미 합쳐진 쪽에는 다시 합칠 수 없다
+    rows3 = [{"행": "2", "entity_type": "Campaign", "instance": "ARTEX 캠페인", "judge": "연결", "judge_id": "ARTEX 캠페인", "candidates": '[{"name": "ARTEX 캠페인"}]'}]
+    assert R.apply_sheet(rows3, dec, bb, "T", "2026-12-08")["problems"]                               # 자기 자신에는 합칠 수 없다
+
+    bb.link_decisions = dec
+    after = L.link_documents([doc("A", "ARTEX 캠페인"), doc("B", "2026 금융권 사건군", inc="사건 Y", org="KB국민은행")], bb)
+    assert not [r for r in after["entity_review_queue"] if r["entity_type"] == "Campaign" and r["instance"] == "2026 금융권 사건군"]
+    g = G.build(after["docs"], after["incidents"], bb)
+    camps = [k for k, n in g.nodes.items() if n["label"] == "Campaign"]
+    assert camps == ["Campaign:NEW:artex 캠페인"] and g.nodes[camps[0]]["surface_forms"] == {"ARTEX 캠페인", "2026 금융권 사건군"}
+    assert len([e for e in g.edges if e["relation"] == "PART_OF_CAMPAIGN" and e["target_id"] == camps[0]]) == 2
+
+
 def main():
     # 1) 근거 문장 검사와 규칙 검사
     assert quote_in_document("과도한  접근권한\n부여", DOC) and not quote_in_document("없는 문장", DOC)
@@ -624,6 +672,7 @@ def main():
     assert len(E.build_index()["ThreatActor"]) > 178, "별칭이 색인에 들어가지 않음"
     test_entity_linking()
     test_link_review()
+    test_campaign_review()
     test_graph_export()
     test_incident_review()
     test_technique_mapping()

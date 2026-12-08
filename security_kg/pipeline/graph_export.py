@@ -46,6 +46,8 @@ def _norm(s: str) -> str:
 def node_key(lk: dict) -> str:
     """연결 결과 하나가 가리키는 노드 키."""
     et, nid = lk["entity_type"], lk.get("node_id") or ""
+    if et == "Campaign" and lk.get("merged_into"):                  # 사람이 다른 캠페인에 합친 것: 대상 캠페인의 노드 키를 쓴다
+        return f"Campaign:NEW:{_norm(lk['merged_into'])}"
     if lk["status"] in ("linked", "unverified_id") and nid:
         return f"{et}:{nid}"
     if nid and lk["status"] == "review":
@@ -245,7 +247,8 @@ def write(g: Graph, out: Path) -> dict:
               "nodes_by_status": dict(Counter(n["status"] for n in g.nodes.values())),
               "edges_by_origin": dict(Counter(e["origin"] for e in g.edges)),
               "skipped_edges": dict(g.skipped), "skipped_examples": dict(g.skipped_examples),
-              "nodes_needing_review": sorted(k for k, n in g.nodes.items() if n["status"] in ("review", "unverified_id", "no_id", "new_pending") and n["label"] in L.REVIEW_NEW_TYPES | {"Vulnerability", "Weakness", "Technique"})}
+              "nodes_needing_review": sorted(k for k, n in g.nodes.items() if n["status"] in ("review", "unverified_id", "no_id", "new_pending") and n["label"] in L.REVIEW_NEW_TYPES | {"Vulnerability", "Weakness", "Technique"}
+                                             and (n["label"] != "Campaign" or sum(m["label"] == "Campaign" and m["status"] == "new_pending" for m in g.nodes.values()) > 1))}
     (out / "graph_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return report
 
