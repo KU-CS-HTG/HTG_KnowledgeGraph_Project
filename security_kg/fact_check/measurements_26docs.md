@@ -7,7 +7,7 @@
 INC-KB국민은행-202609
   [affected_people] (people) 집단=고객 구분=total
     99 (exact) | "99명" | affected_organization, confirmed, 2026-10-02, FIN-03
-  [affected_people] (people) 집단=전현직 임직원 구분=total
+  [affected_people] (people) 집단=임직원 구분=total
     20 (exact) | "20명" | affected_organization, confirmed, 2026-10-02, FIN-03
   [affected_people] (people) 구분=total
     119 (exact) | "119명" | affected_organization, confirmed, 2026-10-26, FIN-04
@@ -23,14 +23,13 @@ INC-KB국민은행-202609
 
 ```
 INC-SK텔레콤-202504
-  [affected_records] (records) 집단=휴대전화번호·IMSI 기준 구분=total
+  [affected_records] (records) 집단=IMSI 기준 구분=total
     26,960,000 (approx) | "약 2,696만건" | official_government, confirmed, 2025-07-04, SKT-01
     26,960,000 (approx) | "약 2,696만 건" | official_government, confirmed, 2025-08-28, SKT-02
-  [affected_records] (records) 집단=유심 인증키(Ki) 구분=total
-    26,144,363 (exact) | "26,144,363건" | official_government, confirmed, 2025-08-28, SKT-02
-  [affected_records] (records) 집단=IMSI 기준 구분=total
     26,960,000 (approx) | "약 2696만 건" | media, claimed(상한 적용), 2025-07-04, SKT-04
     26,960,000 (exact) | "2696만건" | media, claimed(상한 적용), 2025-07-04, SKT-05
+  [affected_records] (records) 집단=유심 인증키(Ki) 구분=total
+    26,144,363 (exact) | "26,144,363건" | official_government, confirmed, 2025-08-28, SKT-02
   [affected_records] (records) 집단=계정 기준 구분=total
     26,960,000 (exact) | "26.96 million accounts" | media, claimed(상한 적용), 2025-07-04, SKT-06
   [data_volume] (bytes) 구분=total
