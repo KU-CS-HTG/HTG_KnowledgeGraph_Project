@@ -349,6 +349,7 @@ CISA의 매핑 지침은 모든 행동이 ATT&CK에 있는 것은 아니라고 �
 - SP 800-61 Rev. 3는 통제 목록이 아니라 지침 문서라 번호 검증 대상이 아니며, 제목과 버전은 미검증이다.
 - 한 곳에서 보려면 `consts.root_cause_standard_view(시드)`.
 - **적합성 검토표**: `data/nist_candidate_review.csv`(후보 55행)는 각 후보의 공식 제목과 설명문, 같은 번호를 쓰는 다른 RootCause, 사람의 판정(`judge_fit`: `적합`, `부분 적합`, `부적합`)과 메모(`judge_note`)를 담은 **판정 기록**이다. 행 번호(`행`)는 엑셀 행 번호와 같다. 대응표와 이 기록이 어긋나지 않는지는 `python nist_catalog.py`가 검사한다. 집계는 `python nist_catalog.py --tally-review data/nist_candidate_review.csv`. **판정이 들어 있으면 `--review-sheet`는 덮어쓰지 않는다**(`--force`로만). 판정은 사람의 결정이라 `data/`에 둔다(`backbone/export/`는 저장소에서 제외된 결과물 폴더).
+- **하위 시드 검토표(판정 전)**: `data/nist_candidate_review_children.csv`(12행)는 `CREDENTIAL_LIFECYCLE_FAILURE`, `CREDENTIAL_INSECURE_STORAGE`의 NIST 후보 제안(`consts.ROOT_CAUSE_NIST_PROPOSED`)이다. 판정 전이라 대응표(`ROOT_CAUSE_STANDARD_MAP`)에는 넣지 않았고 `mapping_status`는 `candidate`다. 판정이 들어온 뒤에만 대응표로 옮기고 `confirmed`·검토자·날짜를 적는다. 만들기: `python nist_catalog.py --child-review-sheet`(판정이 있으면 덮어쓰지 않음).
 
 ## `Weakness` 닫힌 목록: CWE 목록 변환 (`cwe_catalog.py`)
 

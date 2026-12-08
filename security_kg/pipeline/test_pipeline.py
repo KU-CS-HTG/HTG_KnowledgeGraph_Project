@@ -572,6 +572,19 @@ def test_campaign_review():
     assert len([e for e in g.edges if e["relation"] == "PART_OF_CAMPAIGN" and e["target_id"] == camps[0]]) == 2
 
 
+def test_child_nist_proposals():
+    """하위 시드의 NIST 제안은 판정 전이라 대응표에 들어가면 안 되고, 모든 번호가 공식 목록에 있어야 한다."""
+    import json
+    import nist_catalog as N
+    from _paths import consts as c
+    cat = json.loads(N.OUT.read_text(encoding="utf-8"))
+    rows = N.proposed_review_rows(cat)
+    assert rows and {r["root_cause"] for r in rows} == set(c.ROOT_CAUSE_NIST_PROPOSED)
+    for seed in c.ROOT_CAUSE_NIST_PROPOSED:
+        m = c.ROOT_CAUSE_STANDARD_MAP[seed]
+        assert not (m["nist_csf"] or m["nist_800_53"] or m["nist_partial"]) and m["mapping_status"] == "candidate"
+
+
 def main():
     # 1) 근거 문장 검사와 규칙 검사
     assert quote_in_document("과도한  접근권한\n부여", DOC) and not quote_in_document("없는 문장", DOC)
@@ -680,6 +693,7 @@ def main():
     test_incident_review()
     test_technique_mapping()
     test_cq_check()
+    test_child_nist_proposals()
     print("파이프라인 자체 시험 통과")
 
 
