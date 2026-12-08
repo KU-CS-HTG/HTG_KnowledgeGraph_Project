@@ -146,6 +146,15 @@ def compare(m1: dict, m2: dict, alias_index: dict, cfg: dict | None = None, sim_
 
 
 # ── 묶기 ──────────────────────────────────────────────────────────────────
+def _id_month(starts: list[tuple[date, date]]) -> str:
+    """사건 ID의 연월. 월 또는 일까지 적힌 날짜가 있으면 그중 가장 이른 것을 쓰고, 연도만 적힌 날짜는 건너뛴다.
+    연도만 있는 날짜는 구간이 1월 1일부터라 그대로 쓰면 ID가 실제보다 이른 달(1월)이 된다. 모두 연도만이면 가장 이른 시작일을 쓴다."""
+    if not starts:
+        return "undated"
+    precise = [s for s in starts if (s[1] - s[0]).days < 32]
+    return min((precise or starts), key=lambda s: s[0])[0].strftime("%Y%m")
+
+
 def effective_headlines(members: list[dict]) -> list[tuple[date, date]]:
     """묶음의 사건 시점 후보. 다른 언급의 공격 기간 안에 들어가면서 그 언급의 시점보다 이른 날짜는
     공개 시점이 아니라 침입 단계의 날짜(오추출)로 보고 뺀다. 예: 공격 기간 2021-08~2025-04, 시점 2025-04인 문서가 있으면
@@ -239,7 +248,7 @@ def resolve(mentions: list[dict], alias_seed: dict | None = None, cfg: dict | No
         if any(decisions.get((a, b), decisions.get((b, a), ("", [])))[0] == "separate"
                for k, a in enumerate(members) for b in members[k + 1:]):
             reasons.append("contains_pair_judged_separate")
-        ym = min(s[0] for s in starts).strftime("%Y%m") if starts else "undated"
+        ym = _id_month(starts)
         base = cfg["id_format"].format(org=re.sub(r"[\s]+", "", org), yyyymm=ym)
         inc_id, n = base, 2
         while inc_id in used_ids:
@@ -336,6 +345,10 @@ def self_test() -> None:
     skt = next(i for i in out["incidents"] if i["breached_org"] == "SK텔레콤")
     assert skt["incident_id"] == "INC-SK텔레콤-202504" and not skt["needs_review"]   # 침입 단계 날짜(2021-08)는 ID 기준에서 제외
     assert out["mention_to_incident"]["e"] != out["mention_to_incident"]["f"]          # 확인 대기열로 갔으므로 합치지 않음
+    # 연도만 적힌 날짜는 ID의 월을 정하지 않는다(월이 있는 날짜가 있으면 그것을 쓴다)
+    assert _id_month([(date(2025, 1, 1), date(2025, 12, 31)), (date(2025, 11, 1), date(2025, 11, 30))]) == "202511"
+    assert _id_month([(date(2025, 1, 1), date(2025, 12, 31))]) == "202501" and _id_month([]) == "undated"
+    assert _id_month([(date(2025, 11, 20), date(2025, 11, 20)), (date(2025, 11, 1), date(2025, 11, 30))]) == "202511"
     assert any({x["incident_a"], x["incident_b"]} == {"INC-쿠팡-202511", "INC-쿠팡-202511-2"} for x in out["review_queue"])
 
     # 9) 연쇄 합치기 방지: 가까운 쌍을 잇다 보면 시간 폭이 365일을 넘는 묶음을 확인으로 표시한다
