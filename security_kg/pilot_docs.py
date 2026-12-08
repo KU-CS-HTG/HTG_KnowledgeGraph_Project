@@ -7,7 +7,8 @@
   1. 열, 값의 범위(사건, 출처 유형, 상태, 단계, 평가 사용 여부)
   2. doc_id 중복, 수집한 문서(`collected`)의 필수 칸(발행처, 제목, 수집한 사람), 날짜 형식
   3. 사건별 합계와 출처 유형별 합계가 결정한 목표(TARGET_BY_INCIDENT, TARGET_BY_TYPE)와 같은가
-  4. 출처 유형 목록에 없는 문서(`third_party`)는 평가에서 제외(`use_in_eval: 아니오`)되어 있는가
+  4. 출처 유형 목록에 없는 문서(`third_party`, 위키 같은 3차 자료)는 입력하지 않는다: `status: excluded`이고 평가에서도 제외(`use_in_eval: 아니오`)되어 있는가
+     (결정 2026-12-08: 3차 자료는 원 자료를 찾는 길잡이로만 쓰고 추출하지 않는다. 목표 합계에도 세지 않는다)
 
 사용: python pilot_docs.py            # 점검과 현황
       python pilot_docs.py --self-test
@@ -28,10 +29,10 @@ COLUMNS = ["doc_id", "incident", "source_type", "publisher", "title", "url", "pu
 INCIDENTS = ["SK텔레콤", "쿠팡", "레벨인피니트", "2026 금융권"]
 STATUSES = ["collected", "planned", "excluded"]
 PHASES = ["1", "2"]
-EXTRA_TYPES = ["third_party"]            # SOURCE_TYPES에 없는 유형(위키 등). 평가에서 제외한다
-# 2026-11-27에 정한 목표(운영-D3): 사건별 합계와 출처 유형별 합계(합계 37건)
-TARGET_BY_INCIDENT = {"SK텔레콤": 7, "쿠팡": 7, "레벨인피니트": 8, "2026 금융권": 15}
-TARGET_BY_TYPE = {"official_government": 6, "affected_organization": 10, "security_vendor": 6, "media": 12, "researcher": 2, "third_party": 1}
+EXTRA_TYPES = ["third_party"]            # SOURCE_TYPES에 없는 유형(위키 등). 입력하지 않으므로 status: excluded로만 둘 수 있다
+# 2026-11-27에 정한 목표(운영-D3)에서 3차 자료(IT위키)를 입력하지 않기로 해(2026-12-08) 금융권 15→14, 3차 1→0으로 줄인 합계 36건
+TARGET_BY_INCIDENT = {"SK텔레콤": 7, "쿠팡": 7, "레벨인피니트": 8, "2026 금융권": 14}
+TARGET_BY_TYPE = {"official_government": 6, "affected_organization": 10, "security_vendor": 6, "media": 12, "researcher": 2}
 
 
 def load(path=PATH) -> list[dict]:
@@ -60,8 +61,8 @@ def check(rows, header=None, targets=True) -> list[str]:
             problems.append(f"{where}: phase '{r['phase']}'")
         if r["use_in_eval"] not in ("예", "아니오"):
             problems.append(f"{where}: use_in_eval '{r['use_in_eval']}'")
-        if r["source_type"] in EXTRA_TYPES and r["use_in_eval"] != "아니오":
-            problems.append(f"{where}: 출처 유형 목록에 없는 유형은 평가에서 제외해야 함(use_in_eval: 아니오)")
+        if r["source_type"] in EXTRA_TYPES and (r["use_in_eval"] != "아니오" or r["status"] != "excluded"):
+            problems.append(f"{where}: 출처 유형 목록에 없는 유형(3차 자료)은 입력하지 않는다(status: excluded, use_in_eval: 아니오)")
         if r["status"] == "collected":
             for k in ("publisher", "title", "collected_by"):
                 if not r[k].strip():
@@ -91,10 +92,10 @@ def check(rows, header=None, targets=True) -> list[str]:
 def summary(rows) -> str:
     lines = []
     for inc in INCIDENTS:
-        rs = [r for r in rows if r["incident"] == inc]
+        rs = [r for r in rows if r["incident"] == inc and r["status"] != "excluded"]
         done = sum(1 for r in rs if r["status"] == "collected")
         lines.append(f"  {inc}: 수집 {done}/{len(rs)}건 (목표 {TARGET_BY_INCIDENT[inc]})")
-    c = Counter((r["source_type"], r["status"]) for r in rows)
+    c = Counter((r["source_type"], r["status"]) for r in rows if r["status"] != "excluded")
     lines.append("  출처 유형(수집/계획): " + ", ".join(f"{t} {c[(t, 'collected')]}/{c[(t, 'planned')]}" for t in TARGET_BY_TYPE))
     return "\n".join(lines)
 
@@ -105,8 +106,9 @@ def self_test():
     assert check([ok], COLUMNS, targets=False) == []
     bad = lambda **kw: check([{**ok, **kw}], COLUMNS, targets=False)
     assert bad(incident="캔버스") and bad(source_type="blog") and bad(status="done") and bad(phase="3") and bad(use_in_eval="Y")
-    assert bad(source_type="third_party")                                   # 유형 목록에 없는 것은 평가에서 제외해야 함
-    assert not bad(source_type="third_party", use_in_eval="아니오")
+    assert bad(source_type="third_party")                                   # 3차 자료는 입력하지 않는다: 제외 상태여야 함
+    assert bad(source_type="third_party", use_in_eval="아니오")             # 평가에서만 빼서는 부족하다(수집 상태이면 안 됨)
+    assert not bad(source_type="third_party", use_in_eval="아니오", status="excluded")
     assert bad(title="") and bad(collected_by="") and bad(published_date="2026/01/01")
     assert bad(published_date="") and not bad(published_date="", note="발행일을 알 수 없음")
     assert bad(status="planned", phase="1")
@@ -115,7 +117,7 @@ def self_test():
     assert check([ok, ok], COLUMNS, targets=False)                           # doc_id 중복
     assert check([ok], COLUMNS, targets=True)                                # 목표와 다르면 알려 준다
     assert check([ok], ["x"], targets=False)
-    assert sum(TARGET_BY_INCIDENT.values()) == sum(TARGET_BY_TYPE.values()) == 37
+    assert sum(TARGET_BY_INCIDENT.values()) == sum(TARGET_BY_TYPE.values()) == 36
     print("자체 시험 통과")
 
 
