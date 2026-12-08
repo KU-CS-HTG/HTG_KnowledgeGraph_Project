@@ -38,7 +38,7 @@ INC-SK텔레콤-202504
     9,820,000,000 (exact) | "9.82기가바이트(GB)" | media, claimed(상한 적용), 2025-07-04, SKT-05
   [fine] (KRW)
     134,791,000,000 (exact) | "1,347억 9,100만 원" | official_government, confirmed, 2025-08-28, SKT-02
-  [fine] (KRW) 집단=미신고 과태료 상한
+  [fine] (KRW) 집단=과태료 상한
     30,000,000 (upper_bound) | "up to 30 million won" | media, claimed(상한 적용), 2025-07-04, SKT-06
 ```
 
@@ -62,14 +62,6 @@ INC-신한은행-202609
 
 ```
 INC-쿠팡-202501
-  [affected_people] (people) 집단=고객 구분=total
-    33,000,000 (lower_bound) | "more than 33 million customers" | media, claimed(상한 적용), 2026-06-11, CPG-07
-  [fine] (USD) 집단=과징금 구분=total
-    408,000,000 (exact) | "$408m" | media, claimed(상한 적용), 2026-06-11, CPG-07
-```
-
-```
-INC-쿠팡-202511
   [affected_people] (people) 집단=회원 구분=total
     33,222,472 (exact) | "33,222,472명" | official_government, confirmed, 2026-06-11, CPG-02
   [affected_people] (people) 집단=회원이 아닌 정보주체 구분=total
@@ -78,6 +70,8 @@ INC-쿠팡-202511
     165,000 (exact) | "16만5000여 명" | media, claimed(상한 적용), 2026-02-05, CPG-05
   [affected_people] (people) 집단=고객 구분=total
     33,700,000 (exact) | "3370만 명" | media, claimed(상한 적용), 2025-11-30, CPG-08
+    33,000,000 (lower_bound) | "more than 33 million customers" | media, claimed(상한 적용), 2026-06-11, CPG-07
+    → 출처 간 차이: 33,000,000 ~ 33,700,000 (하한/상한 표현 포함). 어느 쪽이 맞는지는 판정하지 않는다
   [affected_records] (records) 구분=total
     33,670,000 (exact) | "3,367만 건" | official_government, confirmed, 2026-02-10, CPG-01
     33,673,817 (exact) | "3367만3817건" | media, claimed(상한 적용), 2026-02-10, CPG-06
@@ -89,7 +83,7 @@ INC-쿠팡-202511
   [affected_records] (records) 구분=increment
     165,000 (approx) | "약 16만5000건" | media, claimed(상한 적용), 2026-02-05, CPG-05
   [affected_records] (records) 집단=최초 신고 시 확인 계정 구분=total
-    4,536 (exact) | "4536건" | media, claimed(상한 적용), 2025-11-30, CPG-08  ← 사람 확인: unknown_group
+    4,536 (exact) | "4536건" | media, claimed(상한 적용), 2025-11-30, CPG-08
   [fine] (KRW) 집단=과징금: 안전조치 의무 위반(유출 관련) 구분=component
     423,575,000,000 (exact) | "4,235억 7,500만 원" | official_government, confirmed, 2026-06-11, CPG-02
   [fine] (KRW) 집단=과징금: 법적 근거 없는 수집·이용 구분=component
@@ -98,8 +92,10 @@ INC-쿠팡-202511
     624,681,000,000 (exact) | "6,246억 8,100만 원" | official_government, confirmed, 2026-06-11, CPG-02
   [fine] (KRW) 집단=과태료 구분=component
     16,800,000 (exact) | "1,680만 원" | official_government, confirmed, 2026-06-11, CPG-02
-  [fine] (KRW) 집단=신고 지연 과태료 상한
-    30,000,000 (upper_bound) | "3000만원 이하" | media, claimed(상한 적용), 2026-02-10, CPG-06  ← 사람 확인: unknown_group
+  [fine] (KRW) 집단=과태료 상한
+    30,000,000 (upper_bound) | "3000만원 이하" | media, claimed(상한 적용), 2026-02-10, CPG-06
+  [fine] (USD) 집단=과징금 구분=total
+    408,000,000 (exact) | "$408m" | media, claimed(상한 적용), 2026-06-11, CPG-07
   [other] (단위 미상)
     140,000,000 (exact) | "1.4억 회" | official_government, confirmed, 2026-02-10, CPG-01  ← 사람 확인: unit_unknown
     148,056,502 (exact) | "1억4805만6502회" | media, claimed(상한 적용), 2026-02-10, CPG-06  ← 사람 확인: unit_unknown
