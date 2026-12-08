@@ -572,6 +572,24 @@ def test_campaign_review():
     assert len([e for e in g.edges if e["relation"] == "PART_OF_CAMPAIGN" and e["target_id"] == camps[0]]) == 2
 
 
+def test_measurement_groups():
+    """집단 이름 정규화: 확정 목록의 별칭은 대표 이름으로 바뀌어 비교되고, 목록에 없으면 unknown_group이 붙되 비교는 막지 않는다."""
+    import measurement_groups as MG
+    import measurements as M
+    MG.self_test()
+    reg = {"groups": {"IMSI 기준": {"aliases": ["휴대전화번호·IMSI 기준"], "reviewed_by": "t", "reviewed_at": "2026-12-08"}}}
+    def rec(doc, group, raw="2,696만 건"):
+        return {"incident": "X", "metric": "affected_records", "raw": raw, "evidence": raw, "group": group, "basis": "total",
+                "assertion_status": "confirmed", "doc_id": doc, "source_type": "official_government", "as_of": "2025-07-04", "review": []}
+    ms = [MG.apply_to_measurement(M.normalize_measurement(rec(d, g)), reg) for d, g in (("A", "IMSI 기준"), ("B", "휴대전화번호·IMSI 기준"), ("C", "계정 기준"))]
+    s = M.summarize_measurements(ms, "X", 3)
+    by = {g["group"]: g for g in s["groups"]}
+    assert set(by) == {"IMSI 기준", "계정 기준"} and len(by["IMSI 기준"]["rows"]) == 2        # A와 B가 한 집단으로 묶임
+    assert by["IMSI 기준"]["range"] == (26_960_000, 26_960_000) and not by["IMSI 기준"]["sources_differ"]
+    assert by["계정 기준"]["rows"][0]["review"] == ["unknown_group"] and by["계정 기준"]["range"] is not None   # 목록에 없어도 비교는 막지 않음
+    assert by["IMSI 기준"]["rows"][1]["group_raw"] == "휴대전화번호·IMSI 기준" if len(by["IMSI 기준"]["rows"]) > 1 else True
+
+
 def test_campaign_support():
     """사건 하나만 묶인 캠페인은 구조 위반으로 표시되고, 둘 이상이면 그대로 둔다."""
     def pc(src, camp):
@@ -711,6 +729,7 @@ def main():
     test_cq_check()
     test_child_nist_proposals()
     test_campaign_support()
+    test_measurement_groups()
     print("파이프라인 자체 시험 통과")
 
 
