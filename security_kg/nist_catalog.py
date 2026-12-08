@@ -397,7 +397,12 @@ def main():
     if REVIEW_PATH.exists() and has_judgments():
         import csv
         with open(REVIEW_PATH, encoding="utf-8-sig", newline="") as f:
-            rp = check_review_consistency(list(csv.DictReader(f)))
+            rows_all = list(csv.DictReader(f))
+        if CHILD_REVIEW_PATH.exists():
+            with open(CHILD_REVIEW_PATH, encoding="utf-8-sig", newline="") as f:
+                rows_all += [dict(r, 행=f"하위표 {r['행']}") for r in csv.DictReader(f)]
+        if True:
+            rp = check_review_consistency(rows_all)
         print("검토표와 대응표 일치:", "일치함" if not rp else "")
         problems += rp
     for p in problems:
