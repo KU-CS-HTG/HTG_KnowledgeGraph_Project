@@ -45,6 +45,9 @@ def test_entity_linking():
     # 닫힌 시드, 행위자, 악성코드, 조직
     assert ln("ActorOrigin", "FORMER_INSIDER")["status"] == "linked" and ln("ActorOrigin", "INSIDER")["status"] == "review"
     assert ln("RootCause", "WEAK_ACCESS_CONTROL")["status"] == "linked"
+    assert all(ln("RootCause", x)["status"] == "linked" for x in ("CREDENTIAL_LIFECYCLE_FAILURE", "CREDENTIAL_INSECURE_STORAGE"))     # 자격 증명 하위 시드(2026-12-08)
+    import consts as _cc
+    assert _cc.ROOT_CAUSE_PARENT["CREDENTIAL_LIFECYCLE_FAILURE"] == _cc.ROOT_CAUSE_PARENT["CREDENTIAL_INSECURE_STORAGE"] == "CREDENTIAL_OR_KEY_MISMANAGEMENT"
     assert ln("RootCause", "서명키를 폐기하지 않음")["status"] == "new_pending"               # 의미 후보 단계가 없으면 새 노드 대기
     assert ln("ThreatActor", "김수키")["node_id"] == "G0094" and ln("ThreatActor", "Lazarus")["node_id"] == "G0032"
     assert ln("ThreatActor", "처음 보는 그룹")["status"] == "new_pending"

@@ -221,7 +221,9 @@ ALL_RELATIONSHIP_SOURCE_TO_TARGET = (
 # ──────────────────────────────────────────────────────────────────────────
 ROOT_CAUSE_SEED = [
     "UNPATCHED_KNOWN_VULNERABILITY",       # 알려진 취약점 패치 미적용
-    "CREDENTIAL_OR_KEY_MISMANAGEMENT",     # 자격 증명·키 관리 미흡 (예: 퇴사자 키 미폐기)
+    "CREDENTIAL_OR_KEY_MISMANAGEMENT",     # 자격 증명·키 관리 미흡 (상위). 관리 실패는 확인되었으나 교체·폐기인지 보관 방식인지 출처가 말하지 않을 때
+    "CREDENTIAL_LIFECYCLE_FAILURE",        # (하위) 자격 증명·키의 교체·갱신·폐기·이력 관리 실패 (예: 퇴사자 키 미폐기, 패스워드 장기 미변경). 출처가 직접 말할 때만
+    "CREDENTIAL_INSECURE_STORAGE",         # (하위) 자격 증명·키가 평문이거나 보호 없이 저장·보관됨 (예: 계정정보를 평문 파일로 저장). 출처가 직접 말할 때만
     "INSUFFICIENT_ENCRYPTION",             # 암호화 미흡
     "WEAK_ACCESS_CONTROL",                 # 접근 통제 미흡
     "INSUFFICIENT_MONITORING_DETECTION",   # 모니터링·탐지 미흡 (상위). 탐지 실패는 확인되었으나 어느 통제의 실패인지 출처가 말하지 않을 때
@@ -236,7 +238,9 @@ ROOT_CAUSE_SEED = [
 # 시드의 뜻(사람이 읽는 설명). 검토표와 전문가 자료에 쓴다.
 ROOT_CAUSE_MEANING = {
     "UNPATCHED_KNOWN_VULNERABILITY": "알려진 취약점의 패치를 적용하지 않음",
-    "CREDENTIAL_OR_KEY_MISMANAGEMENT": "자격 증명·키의 수명주기(발급, 보관, 교체, 폐기) 관리 실패. 예: 퇴사자 키 미폐기",
+    "CREDENTIAL_OR_KEY_MISMANAGEMENT": "(상위) 자격 증명·키 관리 실패는 확인되었으나 교체·폐기인지 보관 방식인지 출처가 말하지 않음",
+    "CREDENTIAL_LIFECYCLE_FAILURE": "(하위) 자격 증명·키를 교체·갱신·폐기하지 않았거나 그 이력을 관리하지 않음. 예: 퇴사자 키 미폐기, 서명키 미갱신, 패스워드 장기 미변경",
+    "CREDENTIAL_INSECURE_STORAGE": "(하위) 자격 증명·키가 평문이거나 보호 없이 저장·보관됨. 예: 계정정보를 평문 파일로 저장",
     "INSUFFICIENT_ENCRYPTION": "저장·전송 데이터가 암호화되지 않았거나 약하게 암호화됨",
     "WEAK_ACCESS_CONTROL": "권한의 범위·분리·인증 요구가 없거나 약함",
     "INSUFFICIENT_MONITORING_DETECTION": "(상위) 탐지 실패는 확인되었으나 어느 통제의 실패인지 출처가 말하지 않음",
@@ -252,6 +256,8 @@ ROOT_CAUSE_MEANING = {
 ROOT_CAUSE_PARENT = {
     "INSUFFICIENT_LOGGING_AUDIT": "INSUFFICIENT_MONITORING_DETECTION",
     "INSUFFICIENT_SECURITY_MONITORING_OPERATIONS": "INSUFFICIENT_MONITORING_DETECTION",
+    "CREDENTIAL_LIFECYCLE_FAILURE": "CREDENTIAL_OR_KEY_MISMANAGEMENT",       # 결정 2026-12-08(Taegyu): C안, 상위 유지 + 하위 2개
+    "CREDENTIAL_INSECURE_STORAGE": "CREDENTIAL_OR_KEY_MISMANAGEMENT",
 }
 
 # 시드에서 파생되는 속성. 문서에서 따로 뽑지 않고 시드마다 정해 두며(추출 스키마를 바꾸지 않는다), 사람이 근거와 함께 사건 단위로
@@ -270,9 +276,14 @@ CONTROL_DOMAINS = [
 ROOT_CAUSE_ATTRIBUTES = {
     "UNPATCHED_KNOWN_VULNERABILITY": {"failure_nature": "ORGANIZATIONAL_PROCESS_FAILURE", "control_domain": "VULNERABILITY_MANAGEMENT",
                                       "display_group": "취약점 관리 실패"},
-    "CREDENTIAL_OR_KEY_MISMANAGEMENT": {"failure_nature": "ORGANIZATIONAL_PROCESS_FAILURE", "control_domain": "IDENTITY_AND_ACCESS_MANAGEMENT",
+    "CREDENTIAL_LIFECYCLE_FAILURE": {"failure_nature": "ORGANIZATIONAL_PROCESS_FAILURE", "control_domain": "IDENTITY_AND_ACCESS_MANAGEMENT",
+                                     "display_group": "자산·계정 관리 실패"},
+    "CREDENTIAL_INSECURE_STORAGE": {"failure_nature": "TECHNICAL_CONTROL_FAILURE", "control_domain": "IDENTITY_AND_ACCESS_MANAGEMENT",
+                                    "display_group": "기술적 통제 실패",
+                                    "note": "영역은 상위와 같아야 해서 IAM으로 두었다. 데이터 보호(DATA_PROTECTION) 쪽에 더 가깝다는 의견이 있을 수 있다(미검토)"},
+    "CREDENTIAL_OR_KEY_MISMANAGEMENT": {"failure_nature": None, "control_domain": "IDENTITY_AND_ACCESS_MANAGEMENT",
                                         "display_group": "자산·계정 관리 실패",
-                                        "note": "기본값은 수명주기 관리(조직 절차). 하드코딩된 키처럼 기술적 결함이면 사람이 근거와 함께 사건 단위로 덮어쓴다"},
+                                        "note": "상위 시드라 성격은 미정이다. 관리 실패는 확인되었으나 교체·폐기 실패(조직 절차)인지 보관 방식 실패(기술적 통제)인지 출처가 말하지 않을 때 쓴다(결정 2026-12-08)"},
     "INSUFFICIENT_ENCRYPTION": {"failure_nature": "TECHNICAL_CONTROL_FAILURE", "control_domain": "DATA_PROTECTION",
                                 "display_group": "기술적 통제 실패"},
     "WEAK_ACCESS_CONTROL": {"failure_nature": "TECHNICAL_CONTROL_FAILURE", "control_domain": "IDENTITY_AND_ACCESS_MANAGEMENT",
@@ -297,7 +308,7 @@ ROOT_CAUSE_ATTRIBUTES = {
 ROOT_CAUSE_ASSIGNMENT_RULES = [
     "문서가 말한 '실패한 통제'로 고르고 결과(피해 규모, 오래 탐지하지 못했다는 사실)로 고르지 않는다.",
     "시드마다 자신의 근거 문장이 있어야 부여한다. 한 문장에서 두 시드를 자동으로 만들지 않는다(중복 집계 방지).",
-    "하위 시드(로깅, 관제 운영)는 출처가 그 원인을 직접 말할 때만 쓰고, 탐지 실패만 말하면 상위 시드를 쓴다.",
+    "하위 시드(로깅, 관제 운영, 자격 증명 교체·폐기, 자격 증명 보관)는 출처가 그 원인을 직접 말할 때만 쓰고, 탐지 실패나 관리 실패만 말하면 상위 시드를 쓴다.",
     "원인을 밝히지 않았거나 조사 중이면 값을 기록하지 않는다.",
 ]
 
@@ -311,6 +322,10 @@ ROOT_CAUSE_STANDARD_MAP = {
                                       "note": "부분 적합 셋(ID.RA-01, ID.RA-05, RA-5)은 취약점 식별·우선순위·스캔으로 패치 내용을 구성하는 단계에 불과하다는 검토 의견"},
     "CREDENTIAL_OR_KEY_MISMANAGEMENT": {"nist_csf": ["PR.AA-01"], "nist_800_53": ["IA-5"], "nist_partial": [],
                                         "note": "PR.AA-03, PR.AA-05, AC-2, AC-6은 부적합: WEAK_ACCESS_CONTROL에 더 가깝다는 검토 의견(그쪽이 가짐)"},
+    "CREDENTIAL_LIFECYCLE_FAILURE": {"nist_csf": [], "nist_800_53": [], "nist_partial": [], "mapping_status": "candidate", "reviewed_by": "", "reviewed_at": "",
+                                     "note": "2026-12-08에 새로 만든 하위 시드라 NIST 후보를 아직 검토하지 않았다. 상위 시드의 후보(PR.AA-01, IA-5)를 참고하되 Taegyu의 검토 전에는 적합으로 두지 않는다"},
+    "CREDENTIAL_INSECURE_STORAGE": {"nist_csf": [], "nist_800_53": [], "nist_partial": [], "mapping_status": "candidate", "reviewed_by": "", "reviewed_at": "",
+                                    "note": "2026-12-08에 새로 만든 하위 시드라 NIST 후보를 아직 검토하지 않았다. 상위 시드의 후보를 참고하되 검토 전에는 적합으로 두지 않는다"},
     "INSUFFICIENT_ENCRYPTION": {"nist_csf": ["PR.DS-01", "PR.DS-02"], "nist_800_53": ["SC-8", "SC-13", "SC-28"], "nist_partial": []},
     "WEAK_ACCESS_CONTROL": {"nist_csf": ["PR.AA-03", "PR.AA-05", "PR.IR-01"], "nist_800_53": ["AC-2", "AC-3", "AC-6"], "nist_partial": []},
     "INSUFFICIENT_MONITORING_DETECTION": {"nist_csf": ["DE.CM", "DE.AE"], "nist_800_53": [], "nist_partial": [],
@@ -368,7 +383,17 @@ ROOT_CAUSE_CWE_MAP = {
                 "CWE-324(만료된 키 사용)는 쿠팡의 '퇴사자 키 미폐기'와 정의가 다르다. 만료 후 사용이 문서에서 확인될 때만 사건별로 연결한다. "
                 "쿠팡의 키 미폐기에 정확히 대응하는 CWE는 찾지 못했다(검토하고 기각한 후보: CWE-324, 1469, 299, 613(폐기), 그룹 320). "
                 "CWE-672(324의 상위, Allowed-with-Review)는 범위가 넓어 검토하지 않았다. 재검토 조건: CWE 새 버전, 또는 문서에 새 서술이 나올 때. "
-                "SK텔레콤의 평문 저장(CWE-256)과 비밀번호 미설정(CWE-262)은 시드가 아니라 사건별 EXPLOITED_WEAKNESS로 연결했다. 시드 분리는 다음 개정에서 검토한다.",
+                "SK텔레콤의 평문 저장(CWE-256)과 비밀번호 미설정(CWE-262)은 시드가 아니라 사건별 EXPLOITED_WEAKNESS로 연결했다. 시드 분리는 2026-12-08에 상위 유지 + 하위 2개(LIFECYCLE_FAILURE, INSECURE_STORAGE)로 했다.",
+    },
+    "CREDENTIAL_LIFECYCLE_FAILURE": {
+        "fit": "none", "cwe_verified": [], "cwe_unverified": [],
+        "note": "하위 시드(2026-12-08). 상위와 같은 이유로 시드에 CWE를 달지 않는다(EX-002). 사건별로 비밀번호 장기 미변경은 CWE-262(비밀번호 노후화 관리 메커니즘 없음), "
+                "만료 후 사용이 문서에서 확인될 때만 CWE-324를 연결한다. 쿠팡의 서명키 미폐기에는 정확히 대응하는 CWE가 없다(상위 시드의 검토 기록 참고).",
+    },
+    "CREDENTIAL_INSECURE_STORAGE": {
+        "fit": "none", "cwe_verified": [], "cwe_unverified": [],
+        "note": "하위 시드(2026-12-08). 평문 저장은 사건별로 CWE-256(비밀번호 평문 저장)을 연결한다(SK텔레콤 사례, EX-001로 연결). 비밀번호가 아닌 키의 평문·무보호 저장에 맞는 CWE(예: 312, 522)는 "
+                "원문 확인 없이 후보로만 들었고 검토하지 않았다. 시드에 번호를 달지 않는다(구체 번호는 붙는 모든 사건에 따라간다).",
     },
     "INSUFFICIENT_ENCRYPTION": {
         "fit": "close", "cwe_verified": ["CWE-311", "CWE-327", "CWE-326"], "cwe_unverified": [],
@@ -432,6 +457,15 @@ ROOT_CAUSE_BOUNDARY_RULES = {
     ("WEAK_ACCESS_CONTROL", "CREDENTIAL_OR_KEY_MISMANAGEMENT"):
         "자격 증명·키의 수명주기(발급, 보관, 교체, 폐기, 노출)가 실패했으면 CREDENTIAL. "
         "권한의 범위·분리·인증 요구(다중 인증, 망 분리, 최소 권한)가 없거나 약하면 WEAK_ACCESS_CONTROL.",
+    ("CREDENTIAL_OR_KEY_MISMANAGEMENT", "CREDENTIAL_LIFECYCLE_FAILURE"):
+        "관리 실패만 말하고 이유를 말하지 않으면 상위. 교체·갱신·폐기를 하지 않았거나 이력을 관리하지 않았다고 말할 때만 LIFECYCLE_FAILURE.",
+    ("CREDENTIAL_OR_KEY_MISMANAGEMENT", "CREDENTIAL_INSECURE_STORAGE"):
+        "관리 실패만 말하고 이유를 말하지 않으면 상위. 평문이거나 보호 없이 저장·보관했다고 말할 때만 INSECURE_STORAGE.",
+    ("CREDENTIAL_LIFECYCLE_FAILURE", "CREDENTIAL_INSECURE_STORAGE"):
+        "교체·폐기를 하지 않았다는 실패는 LIFECYCLE_FAILURE, 보관 방식이 평문·무보호라는 실패는 INSECURE_STORAGE. 문서가 둘을 따로 말하면 값도 둘이고 각각 근거 문장이 있어야 한다.",
+    ("CREDENTIAL_INSECURE_STORAGE", "INSUFFICIENT_ENCRYPTION"):
+        "자격 증명·키(인증 수단) 자체가 평문이거나 보호 없이 저장되었으면 INSECURE_STORAGE. 고객 정보 같은 일반 데이터가 암호화되지 않았다고 말하면 INSUFFICIENT_ENCRYPTION. "
+        "한 문장에서 둘을 자동으로 만들지 않고, 문서가 두 실패를 따로 말할 때만 값도 둘이다.",
     ("UNPATCHED_KNOWN_VULNERABILITY", "THIRD_PARTY_OR_SUPPLY_CHAIN_RISK"):
         "피해 조직이 자기 시스템에서 공개된 패치를 적용하지 않았으면 UNPATCHED. "
         "외부 공급사·협력사·구성요소가 침해되었거나 그 신뢰가 악용되었으면 THIRD_PARTY.",
@@ -462,7 +496,11 @@ ROOT_CAUSE_BOUNDARY_EXAMPLES = [
     ("The company had not applied a patch for an operating system flaw that was publicly known for years.",
      ["UNPATCHED_KNOWN_VULNERABILITY"]),
     ("A signing key issued to a contractor was never revoked after the contractor left, and was later used to log in.",
+     ["CREDENTIAL_LIFECYCLE_FAILURE"]),
+    ("An audit found that the company's credential management was inadequate, without saying how.",
      ["CREDENTIAL_OR_KEY_MISMANAGEMENT"]),
+    ("Administrator account passwords were kept in a plain-text file on a management server with no access restriction.",
+     ["CREDENTIAL_INSECURE_STORAGE"]),
     ("Administrator accounts could reach every internal server because the network was not segmented and no second factor was required.",
      ["WEAK_ACCESS_CONTROL"]),
     ("The vendor's update server was compromised and a signed update carried the malware into customer networks.",
@@ -477,7 +515,7 @@ ROOT_CAUSE_BOUNDARY_EXAMPLES = [
      ["MISCONFIGURATION"]),
     # 한 문장에 서로 다른 실패가 둘 있으면 값도 둘이다
     ("Credentials were never rotated, and the intruder went unnoticed for months.",
-     ["CREDENTIAL_OR_KEY_MISMANAGEMENT", "INSUFFICIENT_MONITORING_DETECTION"]),
+     ["CREDENTIAL_LIFECYCLE_FAILURE", "INSUFFICIENT_MONITORING_DETECTION"]),
     # 결과로 고르지 않는다: 피해가 크다는 말만으로는 원인을 정하지 않는다
     ("The breach exposed millions of customer records.", []),
     # 원인을 말하지 않은 문장

@@ -246,6 +246,8 @@ CISA의 매핑 지침은 모든 행동이 ATT&CK에 있는 것은 아니라고 �
 | --- | --- | --- |
 | `UNPATCHED_KNOWN_VULNERABILITY` | partial | CWE-1395 (Allowed-with-Review), CWE-1104 (Allowed) |
 | `CREDENTIAL_OR_KEY_MISMANAGEMENT` | none | - (사건별로 연결, 전문가 검토 EX-002) |
+| `CREDENTIAL_LIFECYCLE_FAILURE` | none | - (사건별로 CWE-262, 324 조건부 연결) |
+| `CREDENTIAL_INSECURE_STORAGE` | none | - (사건별로 CWE-256 연결) |
 | `INSUFFICIENT_ENCRYPTION` | close | CWE-311 (Discouraged), CWE-327 (Allowed-with-Review), CWE-326 (Allowed-with-Review) |
 | `WEAK_ACCESS_CONTROL` | close | CWE-284 (Discouraged), CWE-862 (Allowed-with-Review), CWE-863 (Allowed-with-Review), CWE-306 (Allowed) |
 | `INSUFFICIENT_MONITORING_DETECTION` | partial | CWE-778 (Allowed) |
@@ -271,9 +273,11 @@ CISA의 매핑 지침은 모든 행동이 ATT&CK에 있는 것은 아니라고 �
 
 ### 경계 규칙
 
-원칙은 **문서가 말한 "실패한 통제"로 고르고 결과(피해)로 고르지 않는다**이다. 서로 다른 실패가 둘이면 값도 둘이고, 한 실패에 값을 둘 붙이지 않는다. 겹치는 쌍 10개의 규칙은 `ROOT_CAUSE_BOUNDARY_RULES`에 있다. 공통 부여 규칙은 `ROOT_CAUSE_ASSIGNMENT_RULES`.
+원칙은 **문서가 말한 "실패한 통제"로 고르고 결과(피해)로 고르지 않는다**이다. 서로 다른 실패가 둘이면 값도 둘이고, 한 실패에 값을 둘 붙이지 않는다. 겹치는 쌍 14개의 규칙은 `ROOT_CAUSE_BOUNDARY_RULES`에 있다. 공통 부여 규칙은 `ROOT_CAUSE_ASSIGNMENT_RULES`.
 
-- 키·자격 증명의 **수명주기** 실패 → `CREDENTIAL`, 권한의 범위·분리·인증 요구 부재 → `WEAK_ACCESS_CONTROL`
+- 키·자격 증명의 **수명주기** 실패 → `CREDENTIAL` 계열, 권한의 범위·분리·인증 요구 부재 → `WEAK_ACCESS_CONTROL`
+- 관리 실패만 말하고 이유를 말하지 않음 → 상위 `CREDENTIAL_OR_KEY_MISMANAGEMENT`, 교체·갱신·폐기·이력 관리를 하지 않음 → `CREDENTIAL_LIFECYCLE_FAILURE`, 평문이거나 보호 없이 저장함 → `CREDENTIAL_INSECURE_STORAGE`
+- 자격 증명·키 자체의 평문·무보호 저장 → `CREDENTIAL_INSECURE_STORAGE`, 일반 데이터(고객 정보 등)가 암호화되지 않음 → `INSUFFICIENT_ENCRYPTION`(한 문장에서 둘을 자동으로 만들지 않는다)
 - 자기 시스템의 공개 패치 미적용 → `UNPATCHED`, 외부 공급사·협력사 침해 → `THIRD_PARTY`
 - 침입을 못 알아챔 → `MONITORING` 계열, 알고도 대응 안 함 → `INCIDENT_RESPONSE`
 - 탐지 실패만 말하고 이유를 말하지 않음 → 상위 `MONITORING`, 로그가 생성·보존되지 않았다고 말함 → `LOGGING_AUDIT`, 관제 인력·절차가 없다고 말함 → `SECURITY_MONITORING_OPERATIONS`
@@ -281,7 +285,7 @@ CISA의 매핑 지침은 모든 행동이 ATT&CK에 있는 것은 아니라고 �
 - 잘못된 설정·기본값 → `MISCONFIGURATION`, 통제 자체가 없음 → `WEAK_ACCESS_CONTROL`
 - `ENCRYPTION`은 암호화가 없거나 약하다고 말할 때만
 
-경계 사례 15개(`ROOT_CAUSE_BOUNDARY_EXAMPLES`)는 시드 10개를 모두 한 번씩 보이고, 한 문장에 실패가 둘인 경우, 피해만 말한 경우, 원인을 밝히지 않은 경우(기록하지 않음)를 포함한다. **문장은 규칙을 시험하려고 만든 가상 문장이며 실제 사건의 사실이 아니다.**
+경계 사례 17개(`ROOT_CAUSE_BOUNDARY_EXAMPLES`)는 시드 12개를 모두 한 번씩 보이고, 한 문장에 실패가 둘인 경우, 피해만 말한 경우, 원인을 밝히지 않은 경우(기록하지 않음)를 포함한다. **문장은 규칙을 시험하려고 만든 가상 문장이며 실제 사건의 사실이 아니다.**
 
 ### 한계
 
@@ -290,12 +294,21 @@ CISA의 매핑 지침은 모든 행동이 ATT&CK에 있는 것은 아니라고 �
 
 ### 시드의 계층과 파생 속성 (2026-11-27 전문가 검토 반영)
 
+**자격 증명 시드도 상위 유지 + 하위 2개로 나눴다**(결정 2026-12-08, Taegyu, C안). 근거는 두 사건에서 서로 다른 실패가 한 시드에 섞여 있었기 때문이다: 쿠팡은 서명키를 갱신·폐기하지 않음(수명주기), SK텔레콤은 계정정보를 평문 파일로 저장(보관 방식)하고 패스워드를 장기간 바꾸지 않음(수명주기). 하위는 출처가 직접 말할 때만 쓴다.
+- `CREDENTIAL_LIFECYCLE_FAILURE`(조직 절차): 교체·갱신·폐기·이력 관리 실패. 예: 퇴사자 키 미폐기, 서명키 미갱신, 패스워드 장기 미변경.
+- `CREDENTIAL_INSECURE_STORAGE`(기술적 통제): 평문이거나 보호 없이 저장·보관. 예: 계정정보를 평문 파일로 저장. `INSUFFICIENT_ENCRYPTION`과의 경계: 자격 증명·키 자체의 저장이면 이쪽, 일반 데이터의 암호화 부재면 그쪽.
+- 상위 `CREDENTIAL_OR_KEY_MISMANAGEMENT`는 지우지 않았다(관리 실패만 말하는 문서를 받을 자리). 성격은 하위가 둘로 갈라지므로 미정(None)이다. 영역은 상위와 같아야 해서 하위 둘 다 IAM으로 두었다.
+- CWE는 상위와 마찬가지로 시드에 달지 않고 사건별로 연결한다(EX-002). NIST 후보는 하위 시드에 대해 아직 검토하지 않아 `mapping_status: candidate`로 비워 두었다(Taegyu의 검토 필요).
+- 23개 문서에서 기존 상위 관계 6건을 하위로 옮겼다: 쿠팡 3건(CPG-01 2, CPG-02 1) → LIFECYCLE, SK텔레콤 3건 → SKT-01 평문 저장 1건과 SKT-02 제한 없는 저장 1건은 INSECURE_STORAGE, SKT-01 패스워드 장기 미변경 1건은 LIFECYCLE. 질의 대조(29행)는 그대로 일치한다.
+
 **모니터링 시드는 상위로 유지하고 하위 2개를 추가했다**(`ROOT_CAUSE_PARENT`). 전문가는 기존 시드를 지우고 둘로 바꾸라고 했지만, 결과만 적힌 사례는 어느 하위에도 배정할 수 없어 정보를 잃는다. 쿠팡 K13("이상 행위를 장기간 탐지하지 못했고 원인은 서술 없음")과 경계 예시 "침입자가 3년 동안 알려지지 않았다"가 그 예다. 상위 시드는 "탐지 실패는 확인되었으나 어느 통제의 실패인지 말하지 않음", 하위 시드는 출처가 직접 말할 때만 쓴다.
 
 | 시드 | 성격(`failure_nature`) | 영역(`control_domain`) | 표시용 묶음 |
 | --- | --- | --- | --- |
 | `UNPATCHED_KNOWN_VULNERABILITY` | ORGANIZATIONAL_PROCESS_FAILURE | VULNERABILITY_MANAGEMENT | 취약점 관리 실패 |
-| `CREDENTIAL_OR_KEY_MISMANAGEMENT` | ORGANIZATIONAL_PROCESS_FAILURE | IDENTITY_AND_ACCESS_MANAGEMENT | 자산·계정 관리 실패 |
+| `CREDENTIAL_OR_KEY_MISMANAGEMENT` (상위) | 미정(None) | IDENTITY_AND_ACCESS_MANAGEMENT | 자산·계정 관리 실패 |
+| `CREDENTIAL_LIFECYCLE_FAILURE` (하위) | ORGANIZATIONAL_PROCESS_FAILURE | IDENTITY_AND_ACCESS_MANAGEMENT | 자산·계정 관리 실패 |
+| `CREDENTIAL_INSECURE_STORAGE` (하위) | TECHNICAL_CONTROL_FAILURE | IDENTITY_AND_ACCESS_MANAGEMENT | 기술적 통제 실패 |
 | `INSUFFICIENT_ENCRYPTION` | TECHNICAL_CONTROL_FAILURE | DATA_PROTECTION | 기술적 통제 실패 |
 | `WEAK_ACCESS_CONTROL` | TECHNICAL_CONTROL_FAILURE | IDENTITY_AND_ACCESS_MANAGEMENT | 기술적 통제 실패 |
 | `INSUFFICIENT_MONITORING_DETECTION` | 미정 | SECURITY_MONITORING | 보안 운영 실패 |
@@ -318,6 +331,8 @@ CISA의 매핑 지침은 모든 행동이 ATT&CK에 있는 것은 아니라고 �
 | --- | --- | --- | --- | --- |
 | `UNPATCHED_KNOWN_VULNERABILITY` | CWE-1395, CWE-1104 | PR.PS-02 | SI-2, CM-3 | ID.RA-01, ID.RA-05, RA-5 |
 | `CREDENTIAL_OR_KEY_MISMANAGEMENT` | - | PR.AA-01 | IA-5 | - |
+| `CREDENTIAL_LIFECYCLE_FAILURE` | - | (미검토, `candidate`) | (미검토) | - |
+| `CREDENTIAL_INSECURE_STORAGE` | - | (미검토, `candidate`) | (미검토) | - |
 | `INSUFFICIENT_ENCRYPTION` | CWE-311, CWE-327, CWE-326 | PR.DS-01, PR.DS-02 | SC-8, SC-13, SC-28 | - |
 | `WEAK_ACCESS_CONTROL` | CWE-284, CWE-862, CWE-863, CWE-306 | PR.AA-03, PR.AA-05, PR.IR-01 | AC-2, AC-3, AC-6 | - |
 | `INSUFFICIENT_MONITORING_DETECTION` | CWE-778 | DE.CM, DE.AE | - | - |
