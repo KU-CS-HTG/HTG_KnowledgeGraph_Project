@@ -29,7 +29,7 @@
       "relayed_by": "프로젝트 사용자(전달자 이름 미기재)",
       "unverified_in_answer": "CWE-798 페이지 머리말은 ALLOWED이고 비고는 ALLOWED-WITH-REVIEW라 어긋난다는 서술은 5.0 파일에서 재현되지 않았다(파일에는 Usage가 Allowed-with-Review 하나). 답변은 '이전 서면 권고'를 볼 수 없다고 했다. CWE-672, 522, 312는 원문 확인 없이 후보로만 언급됨.",
       "applied": true,
-      "applied_note": "extraction/consts.py의 ROOT_CAUSE_CWE_MAP에서 CREDENTIAL_OR_KEY_MISMANAGEMENT를 fit none, cwe_verified 빈 목록으로 바꾸고 ROOT_CAUSE_CWE_MAPPING_USAGE에서 CWE-798, 324를 뺐다. README의 두 표를 같이 고쳤다. 시드 분리는 하지 않았다(다음 개정 안건)."
+      "applied_note": "extraction/consts.py의 ROOT_CAUSE_CWE_MAP에서 CREDENTIAL_OR_KEY_MISMANAGEMENT를 fit none, cwe_verified 빈 목록으로 바꾸고 ROOT_CAUSE_CWE_MAPPING_USAGE에서 CWE-798, 324를 뺐다. README의 두 표를 같이 고쳤다. 시드 분리는 이 반영에서는 하지 않았고, 2026-12-08에 Taegyu의 결정으로 상위 유지 + 하위 2개(CREDENTIAL_LIFECYCLE_FAILURE, CREDENTIAL_INSECURE_STORAGE)로 따로 했다. 분리 방식(어떻게 나눌지)은 전문가가 답한 범위 밖이다."
     }
   ]
 }
