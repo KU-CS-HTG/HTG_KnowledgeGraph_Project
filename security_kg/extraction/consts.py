@@ -626,6 +626,10 @@ ASSERTION_STATUSES = {
 # 상한 규칙(결정 2026-12-07): 이 출처 유형의 문서에서 나온 관계는 피해 조직이나 당국이 확인하기 전까지 confirmed가 될 수 없다.
 # 같은 사실을 피해 조직이나 당국의 문서가 말하면 그 문서에서 따로 confirmed 관계가 생긴다(관계는 문서마다 따로 둔다).
 SOURCE_TYPES_CAPPED_AT_CLAIMED = ("security_vendor", "researcher", "media", "attacker_claim")
+# 상한에서 면제할 관계 이름(결정 2026-12-08: 비워 둠 = 모든 관계에 상한 적용). 나중에 '누가 당했나' 같은 구조적 관계를 면제하려면
+# 여기에 이름만 넣으면 된다(예: ("BREACHED_ORGANIZATION", "AFFECTED_ASSET")). 이름은 관계 목록에 있어야 하며 validate()가 확인한다.
+# 면제해도 PART_OF_CAMPAIGN처럼 출처가 자기 판단으로 묶은 관계는 넣지 않는 것을 권한다(검토 당시 추천).
+CAP_EXEMPT_RELATIONS = ()
 
 SOURCE_TYPES = [
     "official_government",      # 정부·규제기관 발표
@@ -820,6 +824,9 @@ def validate() -> list[str]:
                 problems.append(f"관계 {(s, t, r)}: 정의되지 않은 개체 종류 {x}")
     if len(set(ALL_RELATIONSHIP_SOURCE_TO_TARGET)) != len(ALL_RELATIONSHIP_SOURCE_TO_TARGET):
         problems.append("ALL 관계 목록에 중복이 있음")
+    unknown = set(CAP_EXEMPT_RELATIONS) - {r for _, _, r in ALL_RELATIONSHIP_SOURCE_TO_TARGET}
+    if unknown:
+        problems.append(f"CAP_EXEMPT_RELATIONS에 관계 목록에 없는 이름이 있음: {sorted(unknown)}")
     if not set(FILTERED_RELATIONSHIP_SOURCE_TO_TARGET) <= set(ALL_RELATIONSHIP_SOURCE_TO_TARGET):
         problems.append("FILTERED가 ALL의 부분 집합이 아님")
     for name, group in (("EMBEDDING_MATCH_ENTITIES", EMBEDDING_MATCH_ENTITIES),
