@@ -47,6 +47,26 @@ def check_triplet(t: dict, document: str) -> dict:
     return {**t, "ontology_conformed": not structural, "quote_verified": verified, "issues": issues}
 
 
+CAMPAIGN_SINGLE_ISSUE = "Campaign에 묶인 사건이 이 문서에 1개뿐(캠페인은 사건 둘 이상의 묶음)"
+
+
+def check_campaign_support(triplets: list[dict]) -> list[dict]:
+    """PART_OF_CAMPAIGN은 한 문서에서 같은 Campaign에 사건이 둘 이상 묶일 때만 둔다(Campaign 정의: 사건 둘 이상의 묶음).
+    사건 하나에 붙은 캠페인은 사건 이름을 바꿔 부른 것이라 구조 위반으로 표시한다(`ontology_conformed`가 거짓이 되어 그래프에서 빠진다. 버리지는 않는다).
+    한 문서 안에서만 센다: 사건들이 서로 다른 문서에 흩어져 있는 묶음은 이 검사로는 인정되지 않는다."""
+    members: dict[str, set] = {}
+    for t in triplets:
+        if t.get("relation") == "PART_OF_CAMPAIGN":
+            members.setdefault(_norm(t["target_entity_instance"]), set()).add(_norm(t["source_entity_instance"]))
+    out = []
+    for t in triplets:
+        if (t.get("relation") == "PART_OF_CAMPAIGN" and len(members[_norm(t["target_entity_instance"])]) < 2
+                and CAMPAIGN_SINGLE_ISSUE not in t.get("issues", [])):
+            t = {**t, "ontology_conformed": False, "issues": list(t.get("issues", [])) + [CAMPAIGN_SINGLE_ISSUE]}
+        out.append(t)
+    return out
+
+
 def cap_assertion(t: dict, source_type: str) -> dict:
     """출처 유형이 `SOURCE_TYPES_CAPPED_AT_CLAIMED`에 속하면 confirmed를 claimed로 낮춘다. 낮췄다는 사실은 `assertion_capped_from`에 남긴다.
     inferred처럼 이미 더 약한 구분은 그대로 둔다. `C.CAP_EXEMPT_RELATIONS`에 있는 관계는 낮추지 않는다(기본은 비어 있음)."""
