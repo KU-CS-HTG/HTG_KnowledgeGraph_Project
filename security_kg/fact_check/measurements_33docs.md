@@ -7,6 +7,9 @@
 INC-KB국민은행-202609
   [affected_people] (people) 집단=고객 구분=total
     99 (exact) | "99명" | affected_organization, confirmed, 2026-10-02, FIN-03
+    119 (exact) | "119명" | media, claimed(상한 적용), 2026-10-02, FIN-14
+    119 (exact) | "119명" | media, claimed(상한 적용), 2026-10-14, FIN-15
+    → 출처 간 차이: 99 ~ 119. 어느 쪽이 맞는지는 판정하지 않는다
   [affected_people] (people) 집단=임직원 구분=total
     20 (exact) | "20명" | affected_organization, confirmed, 2026-10-02, FIN-03
   [affected_people] (people) 구분=total
@@ -55,9 +58,23 @@ INC-레벨인피니트-202611: 확인되지 않음: 처리한 문서 5개 중 �
 ```
 
 ```
+INC-산은캐피탈-202610
+  [affected_people] (people) 집단=고객 구분=total
+    848 (exact) | "848명" | media, claimed(상한 적용), 2026-10-14, FIN-15
+```
+
+```
 INC-신한은행-202609
   [affected_people] (people) 집단=고객 구분=total
     25,000 (approx) | "약 2만 5천여명" | affected_organization, confirmed, 2026-10-01, FIN-05
+    25,000 (exact) | "2만5000여명" | media, claimed(상한 적용), 2026-10-01, FIN-13
+    25,000 (approx) | "약 2만5000명" | media, claimed(상한 적용), 2026-10-14, FIN-15
+  [affected_records] (records) 구분=total
+    25,000 (exact) | "2만5000여건" | media, claimed(상한 적용), 2026-10-01, FIN-13
+  [affected_records] (records) 집단=주민등록번호 구분=component
+    66 (exact) | "66건" | media, claimed(상한 적용), 2026-10-01, FIN-13  ← 사람 확인: unknown_group
+  [affected_records] (records) 집단=연계정보(CI) 구분=component
+    97 (exact) | "97건" | media, claimed(상한 적용), 2026-10-01, FIN-13  ← 사람 확인: unknown_group
 ```
 
 ```
@@ -105,4 +122,10 @@ INC-쿠팡-202511
 INC-하나은행-202609
   [affected_people] (people) 집단=고객 구분=total
     89 (exact) | "89명" | affected_organization, confirmed, 2026-10-03, FIN-06
+```
+
+```
+INC-하나은행-202610
+  [affected_people] (people) 집단=고객 구분=total
+    89 (exact) | "89명" | media, claimed(상한 적용), 2026-10-14, FIN-15
 ```
