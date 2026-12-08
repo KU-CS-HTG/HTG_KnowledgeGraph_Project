@@ -30,9 +30,9 @@ INCIDENTS = ["SK텔레콤", "쿠팡", "레벨인피니트", "2026 금융권"]
 STATUSES = ["collected", "planned", "excluded"]
 PHASES = ["1", "2"]
 EXTRA_TYPES = ["third_party"]            # SOURCE_TYPES에 없는 유형(위키 등). 입력하지 않으므로 status: excluded로만 둘 수 있다
-# 2026-11-27에 정한 목표(운영-D3)에서 3차 자료(IT위키)를 입력하지 않기로 해(2026-12-08) 금융권 15→14, 3차 1→0으로 줄인 합계 36건
-TARGET_BY_INCIDENT = {"SK텔레콤": 7, "쿠팡": 7, "레벨인피니트": 8, "2026 금융권": 14}
-TARGET_BY_TYPE = {"official_government": 6, "affected_organization": 10, "security_vendor": 6, "media": 12, "researcher": 2}
+# 2026-11-27에 정한 목표(운영-D3)에서 3차 자료(IT위키)를 입력하지 않기로 해(2026-12-08) 금융권 15→14, 3차 1→0으로 줄인 36건에서, 쿠팡 7→8, 피해 조직 10→11로 올린(2026-12-08, Taegyu) 합계 37건
+TARGET_BY_INCIDENT = {"SK텔레콤": 7, "쿠팡": 8, "레벨인피니트": 8, "2026 금융권": 14}
+TARGET_BY_TYPE = {"official_government": 6, "affected_organization": 11, "security_vendor": 6, "media": 12, "researcher": 2}
 
 
 def load(path=PATH) -> list[dict]:
@@ -117,7 +117,7 @@ def self_test():
     assert check([ok, ok], COLUMNS, targets=False)                           # doc_id 중복
     assert check([ok], COLUMNS, targets=True)                                # 목표와 다르면 알려 준다
     assert check([ok], ["x"], targets=False)
-    assert sum(TARGET_BY_INCIDENT.values()) == sum(TARGET_BY_TYPE.values()) == 36
+    assert sum(TARGET_BY_INCIDENT.values()) == sum(TARGET_BY_TYPE.values()) == 37
     print("자체 시험 통과")
 
 
