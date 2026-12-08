@@ -317,8 +317,8 @@ ROOT_CAUSE_ASSIGNMENT_RULES = [
 # ID가 공식 파일에 있는지는 nist_catalog.py가 확인한다(2026-11-26: CSF 2.0과 800-53 Rev. 5.2.0 OSCAL 목록에서 모두 존재 확인).
 # **존재 확인은 적합성 확인이 아니다.** mapping_status는 후보(candidate) → 확정(confirmed) 또는 기각(rejected)이며, 확정은 사람이 검토해야 한다(검토자와 검토일 필수).
 
-# 하위 시드의 NIST 후보(제안). 아직 사람이 판정하지 않았으므로 ROOT_CAUSE_STANDARD_MAP에는 넣지 않는다.
-# 검토표(data/nist_candidate_review_children.csv)에서 Taegyu가 판정한 뒤에만 대응표로 옮긴다.
+# 하위 시드의 NIST 후보(제안). 판정 전 제안 목록.
+# 2026-12-08 Taegyu가 판정해 대응표로 옮겼다(제안 목록은 판정 기록과 함께 남긴다).
 ROOT_CAUSE_NIST_PROPOSED = {
     "CREDENTIAL_LIFECYCLE_FAILURE": {"nist_csf": ["PR.AA-01", "ID.AM-08"], "nist_800_53": ["IA-5", "AC-2", "AC-2(3)", "PS-4"]},
     "CREDENTIAL_INSECURE_STORAGE": {"nist_csf": ["PR.DS-01", "PR.AA-01"], "nist_800_53": ["SC-28", "IA-5", "IA-5(6)", "SC-12"]},
@@ -330,10 +330,12 @@ ROOT_CAUSE_STANDARD_MAP = {
                                       "note": "부분 적합 셋(ID.RA-01, ID.RA-05, RA-5)은 취약점 식별·우선순위·스캔으로 패치 내용을 구성하는 단계에 불과하다는 검토 의견"},
     "CREDENTIAL_OR_KEY_MISMANAGEMENT": {"nist_csf": ["PR.AA-01"], "nist_800_53": ["IA-5"], "nist_partial": [],
                                         "note": "PR.AA-03, PR.AA-05, AC-2, AC-6은 부적합: WEAK_ACCESS_CONTROL에 더 가깝다는 검토 의견(그쪽이 가짐)"},
-    "CREDENTIAL_LIFECYCLE_FAILURE": {"nist_csf": [], "nist_800_53": [], "nist_partial": [], "mapping_status": "candidate", "reviewed_by": "", "reviewed_at": "",
-                                     "note": "2026-12-08에 새로 만든 하위 시드라 NIST 후보를 아직 검토하지 않았다. 상위 시드의 후보(PR.AA-01, IA-5)를 참고하되 Taegyu의 검토 전에는 적합으로 두지 않는다"},
-    "CREDENTIAL_INSECURE_STORAGE": {"nist_csf": [], "nist_800_53": [], "nist_partial": [], "mapping_status": "candidate", "reviewed_by": "", "reviewed_at": "",
-                                    "note": "2026-12-08에 새로 만든 하위 시드라 NIST 후보를 아직 검토하지 않았다. 상위 시드의 후보를 참고하되 검토 전에는 적합으로 두지 않는다"},
+    "CREDENTIAL_LIFECYCLE_FAILURE": {"nist_csf": ["PR.AA-01"], "nist_800_53": ["IA-5"], "nist_partial": ["ID.AM-08", "AC-2(3)", "PS-4"],
+                                     "mapping_status": "confirmed", "reviewed_by": "Taegyu", "reviewed_at": "2026-12-08",
+                                     "note": "검토표 data/nist_candidate_review_children.csv 판정. 부분 적합: ID.AM-08(자산 전반의 수명주기), AC-2(3)(계정 중심), PS-4(인사 절차 쪽). AC-2는 부적합(WEAK_ACCESS_CONTROL 쪽)"},
+    "CREDENTIAL_INSECURE_STORAGE": {"nist_csf": ["PR.DS-01"], "nist_800_53": ["SC-28", "IA-5", "IA-5(6)"], "nist_partial": ["PR.AA-01", "SC-12"],
+                                    "mapping_status": "confirmed", "reviewed_by": "Taegyu", "reviewed_at": "2026-12-08",
+                                    "note": "검토표 data/nist_candidate_review_children.csv 판정. PR.DS-01, SC-28은 INSUFFICIENT_ENCRYPTION과 같은 번호를 쓰며 시드 경계 규칙으로 구분한다. 부분 적합: PR.AA-01(저장 방식을 직접 다루지 않음), SC-12(키 저장에만 맞음)"},
     "INSUFFICIENT_ENCRYPTION": {"nist_csf": ["PR.DS-01", "PR.DS-02"], "nist_800_53": ["SC-8", "SC-13", "SC-28"], "nist_partial": []},
     "WEAK_ACCESS_CONTROL": {"nist_csf": ["PR.AA-03", "PR.AA-05", "PR.IR-01"], "nist_800_53": ["AC-2", "AC-3", "AC-6"], "nist_partial": []},
     "INSUFFICIENT_MONITORING_DETECTION": {"nist_csf": ["DE.CM", "DE.AE"], "nist_800_53": [], "nist_partial": [],
@@ -1015,7 +1017,7 @@ def validate() -> list[str]:
     if set(ROOT_CAUSE_STANDARD_MAP) != seeds:
         problems.append("ROOT_CAUSE_STANDARD_MAP의 키가 ROOT_CAUSE_SEED와 다름")
     csf_re = re.compile(r"^(GV|ID|PR|DE|RS|RC)\.[A-Z]{2}(-\d{2})?$")
-    r5_re = re.compile(r"^[A-Z]{2}-\d{1,2}$")
+    r5_re = re.compile(r"^[A-Z]{2}-\d{1,2}(\(\d{1,2}\))?$")   # 통제(AC-2) 또는 통제 강화 항목(IA-5(6)). 패밀리(AC)는 불가
     for k, m in ROOT_CAUSE_STANDARD_MAP.items():
         for i in m["nist_csf"]:
             if not csf_re.match(i):

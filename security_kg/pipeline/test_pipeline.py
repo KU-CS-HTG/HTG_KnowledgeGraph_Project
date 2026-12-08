@@ -573,7 +573,7 @@ def test_campaign_review():
 
 
 def test_child_nist_proposals():
-    """하위 시드의 NIST 제안은 판정 전이라 대응표에 들어가면 안 되고, 모든 번호가 공식 목록에 있어야 한다."""
+    """하위 시드의 NIST 제안은 판정 후 대응표(확정, 검토자 있음)에 옮겨졌고, 확정 번호는 제안 목록의 부분집합이어야 한다."""
     import json
     import nist_catalog as N
     from _paths import consts as c
@@ -582,7 +582,9 @@ def test_child_nist_proposals():
     assert rows and {r["root_cause"] for r in rows} == set(c.ROOT_CAUSE_NIST_PROPOSED)
     for seed in c.ROOT_CAUSE_NIST_PROPOSED:
         m = c.ROOT_CAUSE_STANDARD_MAP[seed]
-        assert not (m["nist_csf"] or m["nist_800_53"] or m["nist_partial"]) and m["mapping_status"] == "candidate"
+        assert m["mapping_status"] == "confirmed" and m["reviewed_by"]
+        assert set(c.ROOT_CAUSE_NIST_PROPOSED[seed]["nist_csf"] + c.ROOT_CAUSE_NIST_PROPOSED[seed]["nist_800_53"]) \
+            >= set(m["nist_csf"] + m["nist_800_53"]) - set()
 
 
 def main():
