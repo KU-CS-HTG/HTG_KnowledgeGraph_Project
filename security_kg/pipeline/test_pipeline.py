@@ -584,6 +584,21 @@ def main():
         v = json.loads((out2 / "CPG-01.json").read_text(encoding="utf-8"))["kg_extraction_triplets"]
         assert [t["assertion_status"] for t in v] == ["claimed", "inferred"] and v[0]["assertion_capped_from"] == "confirmed" and "assertion_capped_from" not in v[1]
         assert json.loads((out / "CPG-01.json").read_text(encoding="utf-8"))["kg_extraction_triplets"][0]["assertion_status"] == "confirmed"
+    # 출처 유형 상한 면제 설정: 기본(빈 목록)은 모든 관계를 낮추고, 목록에 넣은 관계만 면제하며, 없는 이름은 validate()가 잡는다
+    import conformance as _cf
+    from _paths import consts as _c
+    assert _c.CAP_EXEMPT_RELATIONS == ()
+    _t = {"relation": "BREACHED_ORGANIZATION", "assertion_status": "confirmed"}
+    assert _cf.cap_assertion(_t, "researcher")["assertion_status"] == "claimed"
+    _c.CAP_EXEMPT_RELATIONS = ("BREACHED_ORGANIZATION",)
+    try:
+        assert _cf.cap_assertion(_t, "researcher") is _t                                              # 면제된 관계는 그대로
+        assert _cf.cap_assertion({**_t, "relation": "USED_MALWARE"}, "researcher")["assertion_status"] == "claimed"
+        assert _c.validate() == []
+        _c.CAP_EXEMPT_RELATIONS = ("NO_SUCH_RELATION",)
+        assert any("CAP_EXEMPT_RELATIONS" in x for x in _c.validate())
+    finally:
+        _c.CAP_EXEMPT_RELATIONS = ()
     # 4) 글자 추출(html, hwpx)
     with tempfile.TemporaryDirectory() as d:
         h = Path(d, "a.html"); h.write_text("<html><script>x()</script><p>" + "본문 " * 80 + "</p></html>", encoding="utf-8")

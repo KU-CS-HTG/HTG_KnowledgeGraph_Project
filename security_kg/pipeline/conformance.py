@@ -49,7 +49,8 @@ def check_triplet(t: dict, document: str) -> dict:
 
 def cap_assertion(t: dict, source_type: str) -> dict:
     """출처 유형이 `SOURCE_TYPES_CAPPED_AT_CLAIMED`에 속하면 confirmed를 claimed로 낮춘다. 낮췄다는 사실은 `assertion_capped_from`에 남긴다.
-    inferred처럼 이미 더 약한 구분은 그대로 둔다."""
-    if source_type in C.SOURCE_TYPES_CAPPED_AT_CLAIMED and t.get("assertion_status") == "confirmed":
+    inferred처럼 이미 더 약한 구분은 그대로 둔다. `C.CAP_EXEMPT_RELATIONS`에 있는 관계는 낮추지 않는다(기본은 비어 있음)."""
+    if (source_type in C.SOURCE_TYPES_CAPPED_AT_CLAIMED and t.get("assertion_status") == "confirmed"
+            and t.get("relation") not in C.CAP_EXEMPT_RELATIONS):
         return {**t, "assertion_status": "claimed", "assertion_capped_from": "confirmed"}
     return t
