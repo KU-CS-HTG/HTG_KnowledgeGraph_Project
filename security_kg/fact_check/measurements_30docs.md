@@ -61,7 +61,7 @@ INC-신한은행-202609
 ```
 
 ```
-INC-쿠팡-202501
+INC-쿠팡-202511
   [affected_people] (people) 집단=회원 구분=total
     33,222,472 (exact) | "33,222,472명" | official_government, confirmed, 2026-06-11, CPG-02
   [affected_people] (people) 집단=회원이 아닌 정보주체 구분=total
