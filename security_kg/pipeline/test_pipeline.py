@@ -3,7 +3,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from conformance import check_entity, check_triplet, quote_in_document
+from conformance import check_campaign_support, check_entity, check_triplet, quote_in_document
 from doc_text import extract_text
 from extraction_agent import run
 from types import SimpleNamespace as NS
@@ -572,6 +572,20 @@ def test_campaign_review():
     assert len([e for e in g.edges if e["relation"] == "PART_OF_CAMPAIGN" and e["target_id"] == camps[0]]) == 2
 
 
+def test_campaign_support():
+    """사건 하나만 묶인 캠페인은 구조 위반으로 표시되고, 둘 이상이면 그대로 둔다."""
+    def pc(src, camp):
+        return {"source_entity_type": "Incident", "source_entity_instance": src, "relation": "PART_OF_CAMPAIGN",
+                "target_entity_type": "Campaign", "target_entity_instance": camp, "ontology_conformed": True, "issues": []}
+    one = check_campaign_support([pc("A 사고", "금융권 공격")])
+    assert one[0]["ontology_conformed"] is False and one[0]["issues"]
+    assert check_campaign_support(one)[0]["issues"] == one[0]["issues"]                      # 두 번 돌려도 같은 결과
+    two = check_campaign_support([pc("A 사고", "금융권 공격"), pc("B 사고", "금융권 공격")])
+    assert all(t["ontology_conformed"] and not t["issues"] for t in two)
+    other = {**pc("A 사고", "x"), "relation": "USED_MALWARE", "target_entity_type": "MalwareFamily"}
+    assert check_campaign_support([other])[0] == other
+
+
 def test_child_nist_proposals():
     """하위 시드의 NIST 제안은 판정 후 대응표(확정, 검토자 있음)에 옮겨졌고, 확정 번호는 제안 목록의 부분집합이어야 한다."""
     import json
@@ -696,6 +710,7 @@ def main():
     test_technique_mapping()
     test_cq_check()
     test_child_nist_proposals()
+    test_campaign_support()
     print("파이프라인 자체 시험 통과")
 
 
