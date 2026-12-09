@@ -302,6 +302,16 @@ def test_local_software():
     LS.self_test()
 
 
+def test_measurement_answer_key():
+    """수치 정답표: 검사 규칙과 그래프 대조(둘 다 자체 시험), 실제 정답표 파일이 규칙을 지키는지."""
+    import measurement_answer_key as MAK
+    import measurement_check as MC
+
+    MAK.self_test()
+    MC.self_test()
+    assert MAK.check() == []                                              # 근거 행이 모두 사람이 확인한 행인지 포함
+
+
 def test_incident_review():
     """합치지 못한 사건을 사람이 판정하면 사건 해소에 반영된다. 판정은 사건 ID가 아니라 언급 키로 저장된다."""
     import json as _json
@@ -749,6 +759,7 @@ def main():
     assert len(E.build_index()["ThreatActor"]) > 178, "별칭이 색인에 들어가지 않음"
     test_entity_linking()
     test_local_software()
+    test_measurement_answer_key()
     test_link_review()
     test_campaign_review()
     test_graph_export()

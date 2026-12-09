@@ -17,7 +17,7 @@ ClimateKG 파이프라인을 보안 사고 분석에 적용하기 위한 설정(
 ### 알려진 한계 (한곳에 모음)
 
 - **추출은 Claude Code 세션이 직접 만든 것이다.** 문서를 읽고 추출 JSON을 손으로 작성했다. `ClaudeClient`, `ClaudeProposer`, `--semantic` 같은 API 경로는 한 번도 실제 API로 실행하지 않았다(가짜 응답 시험만 통과). 그래서 **자동 추출의 품질은 평가하지 못했다.**
-- **정답표는 사건 4개(레벨인피니트, SK텔레콤, 쿠팡, 금융권 묶음) 기준이다.** 금융권은 은행별 행이 일부(AK-F05~F10)뿐이고, 신한·KB·하나·산은캐피탈의 a·b·c는 대부분 "문서에 없음"이라 행을 더 만들어도 정보가 늘지 않는다. **수치(피해 규모)는 a·b·c 칸에 들어가지 않아 정답표로 평가하지 못한다.**
+- **정답표는 사건 4개(레벨인피니트, SK텔레콤, 쿠팡, 금융권 묶음) 기준이다.** 금융권은 은행별 행이 일부(AK-F05~F10)뿐이고, 신한·KB·하나·산은캐피탈의 a·b·c는 대부분 "문서에 없음"이라 행을 더 만들어도 정보가 늘지 않는다. **수치(피해 규모)는 a·b·c 칸에 들어가지 않아 별도의 수치 정답표(`fact_check/measurement_answer_key.csv`, 18행)로 평가한다. 이 표는 사실 확인표에서 이미 확인한 수치만 담아 문서 전체의 수치를 덮지는 못한다.**
 - **확정 구분 상한이 문서 유형에 의존한다.** 보안 업체·연구자·언론·공격자 주장 문서는 `confirmed`가 `claimed`로 낮아진다(`CAP_EXEMPT_RELATIONS`는 비어 있다).
 - **코드에 적어 둔 목록 일부는 공식 파일로 확인하지 못했다**(CVE/NVD 전체 목록, SP 800-61 Rev.3, 확인-A5, 설정의 C2~C5·D1 항목).
 - **캠페인 묶음은 한 문서 안에서만 센다.** 금융권 신한·KB·하나를 하나의 캠페인으로 묶는 근거는 문서에 없어 묶지 않았다.
@@ -259,6 +259,15 @@ CISA의 매핑 지침은 모든 행동이 ATT&CK에 있는 것은 아니라고 �
   - **출처 간 차이:** 위 둘이 아니면 기존대로 최솟값~최댓값 범위를 보인다.
 - **사건에 속하지 않는 수치(`scope`):** "금융권 16개사 합계 약 10만건"처럼 여러 기관의 합계는 사건 하나의 피해가 아니다. `incident`를 비우고 `scope`(무엇의 합계인지)를 적은 기록은 그래프의 `Measurement` 노드로 만들지 않고 `measurements.md` 끝의 "특정 사건에 속하지 않는 수치"에만 둔다(FIN-15). 한계: 지금은 이 수치 1건뿐이고, 그래프에서 질의로 찾을 수는 없다.
 - 수치를 말한 문서가 없으면 "없음"이 아니라 "확인되지 않음: 처리한 문서 n개 중 수치 언급 없음".
+
+### 수치 정답표와 대조 (`measurement_answer_key.py`, `pipeline/measurement_check.py`, 2026-12-09)
+
+정답표(a·b·c)에는 수치 칸이 없어 수치는 따로 평가한다(A안).
+- `fact_check/measurement_answer_key.csv`: 수치 정답 18행. 정답은 **사람이 1차 자료로 확인한 사실 확인표의 행**(`fact_rows`, `일치`/`일부 일치`만 인정)에서 가져오고 그래프에서 가져오지 않는다. 열은 사건, 지표, 집단, 기준, 단위, 값, 정밀도(`exact`/`approx`), 기대 확정 구분이다. 집단·기준이 비어 있으면 그 항목은 대조하지 않는다. 사건 밖 수치(16개사 합계 등)는 `(사건 밖)`.
+- `fact_check/measurement_answer_key_review.csv`: Taegyu가 `judge_answer`(`맞음`/`수정 필요`/`삭제`/`판단 불가`)와 `judge_note`를 채우는 검토표. `python measurement_answer_key.py`가 검사와 판정 집계를 한다(`--sheet`로 검토표 생성, 판정이 있으면 덮어쓰지 않음).
+- `python pipeline/measurement_check.py --graph <graph> --linked <linked> --out <폴더>`: 그래프의 수치 노드와 대조한다. 판정은 `일치`, `확정 구분 다름`, `집단·기준 다름`, `값이 다름`, `없음`이고, 어느 쪽이 틀렸는지는 판정하지 않는다. 원문 표기의 눈금 안의 차이(예: '3,367만 건' ↔ 33,673,817)는 같은 값으로 본다. 결과는 `fact_check/measurement_check_report_37docs.md`와 `measurement_vs_answer_key_37docs.csv`.
+- **첫 결과(37건 기준): 18행 중 일치 13, 확정 구분 다름 2, 값이 다름 2, 없음 1.** 어긋난 5행은 추출에서 빠졌거나(SK텔레콤 2,324만 명, 과태료 960만 원, 쿠팡 약 3,755만 명) 공식 문서의 값이 아닌 언론의 값만 들어간 경우(쿠팡 조회 148,056,502회, 금융위 약 10만건)다. 정답표 쪽 오류인지 사람이 확인해야 한다.
+- 한계: 정답표가 집단·기준을 비워 둔 행은 그 항목을 보지 않는다(값과 지표만 맞으면 일치). 범위·상한 표현(`lower_bound` 등)은 정답으로 쓰지 않는다. 정답표 18행은 사실 확인표에서 이미 확인한 수치만 담아 문서 전체의 수치를 덮지 못한다(누락 평가가 아니라 확인한 수치의 정확도 평가).
 
 ### 알려진 한계
 
@@ -691,6 +700,9 @@ python pipeline/local_software.py check        # data/local_software.json 검사
 python pipeline/test_pipeline.py          # 파이프라인 자체 시험(전체)
 python answer_key.py          # 정답표 초안 검사(근거 행과 표준 후보 ID의 존재)
 python answer_key.py --self-test
+python measurement_answer_key.py           # 수치 정답표 검사와 검토표 판정 집계
+python measurement_answer_key.py --self-test
+python pipeline/measurement_check.py --self-test
 python kev_conflict_sample.py --self-test   # KEV CWE 충돌 표본 분류 시험
 python expert_review_bundle.py --self-test   # 전문가 검토 자료 묶음 시험
 python nist_catalog.py --self-test         # NIST 항목 번호 검사 시험

@@ -1,0 +1,19 @@
+﻿answer_id,incident,metric,group,basis,unit_kind,currency,value,qualifier,expected_status,fact_rows,note
+MK01,SK텔레콤,affected_people,,total,people,,23244649,exact,confirmed,S3,"LTE·5G 전체 이용자(알뜰폰 포함, 중복 제거). 개인정보위 2쪽. 건수(IMSI 기준)와는 다른 지표"
+MK02,SK텔레콤,affected_records,IMSI 기준,total,records,,26960000,approx,confirmed,S12,"'약 2,696만 건'. 과기정통부·개인정보위가 같은 값을 씀"
+MK03,SK텔레콤,affected_records,유심 인증키(Ki),total,records,,26144363,exact,confirmed,S15,암호화 없이 평문으로 저장한 Ki 건수
+MK04,SK텔레콤,fine,,,money,KRW,134791000000,exact,confirmed,S7,"개인정보위 과징금 1,347억 9,100만 원. '역대 최대'는 문서에 없는 언론 표현이라 값에 넣지 않음"
+MK05,SK텔레콤,fine,,,money,KRW,9600000,exact,confirmed,S7,유출 통지 지연 과태료 960만 원(과징금과 별개)
+MK06,SK텔레콤,data_volume,,total,bytes,,9820000000,exact,confirmed,S2,2025-04-18 유출된 유심 정보 9.82GB
+MK07,쿠팡,affected_records,,total,records,,33673817,exact,confirmed,K3,회원정보 수정 페이지 조회 건수 기준(전체 유출 규모가 아님). 조사단 3쪽
+MK08,쿠팡,affected_people,,total,people,,37550000,approx,confirmed,"K4,K7","개인정보위 '약 3,755만 명' = 회원 3,322만(계정 기준) + 비회원 433만(휴대전화번호 기준). 두 부분은 기준 단위가 다름"
+MK09,쿠팡,affected_people,회원,total,people,,33222472,exact,confirmed,K7,계정 기준
+MK10,쿠팡,affected_people,회원이 아닌 정보주체,total,people,,4338368,exact,confirmed,K7,휴대전화번호 기준 최소 수치
+MK11,쿠팡,other,,,,,148056502,exact,confirmed,K9,배송지 목록 페이지 조회 횟수. 유출 건수와 다른 지표. 단위가 사전에 없어 사람 확인 표시(unit_unknown)가 붙는 것은 설계대로
+MK12,쿠팡,fine,과징금,total,money,KRW,624681000000,exact,confirmed,K4,"쿠팡 과징금 6,246억 8,100만 원(한 문서에 합계 '6,249억'이 적혀 있지 않음: K4 정정)"
+MK13,쿠팡,fine,,component,money,KRW,423575000000,exact,confirmed,K14,"유출 관련 안전조치 의무 위반 과징금 4,235억 7,500만 원"
+MK14,KB국민은행,affected_people,고객,total,people,,99,exact,confirmed,F11,2026-10-02 공지
+MK15,KB국민은행,affected_people,임직원,total,people,,20,exact,confirmed,F11,전현직 임직원. 2026-10-02 공지
+MK16,신한은행,affected_people,고객,total,people,,25000,approx,confirmed,F18,'현재까지 약 2만 5천여 명'(잠정). 공지가 직접 밝힘
+MK17,하나은행,affected_people,고객,total,people,,89,exact,confirmed,F25,2026-10-03 공지
+MK18,(사건 밖),affected_records,,total,records,,100000,approx,confirmed,F6,"금융위 '약 10만건'(16개사 합계, 2026-10-14 잠정). 특정 사건의 수치가 아니라 사건 밖 수치로 둠"
