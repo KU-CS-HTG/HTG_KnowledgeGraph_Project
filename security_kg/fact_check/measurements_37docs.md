@@ -26,6 +26,8 @@ INC-KB국민은행-202609
 
 ```
 INC-SK텔레콤-202504
+  [affected_people] (people) 구분=total
+    23,244,649 (exact) | "23,244,649명" | official_government, confirmed, 2025-08-28, SKT-02
   [affected_records] (records) 집단=IMSI 기준 구분=total
     26,960,000 (approx) | "약 2,696만건" | official_government, confirmed, 2025-07-04, SKT-01
     26,960,000 (approx) | "약 2,696만 건" | official_government, confirmed, 2025-08-28, SKT-02
@@ -43,6 +45,8 @@ INC-SK텔레콤-202504
     9,820,000,000 (exact) | "9.82기가바이트(GB)" | media, claimed(상한 적용), 2025-07-04, SKT-05
   [fine] (KRW)
     134,791,000,000 (exact) | "1,347억 9,100만 원" | official_government, confirmed, 2025-08-28, SKT-02
+  [fine] (KRW) 집단=과태료 구분=component
+    9,600,000 (exact) | "960만 원" | official_government, confirmed, 2025-08-28, SKT-02
   [fine] (KRW) 집단=과태료 상한
     30,000,000 (upper_bound) | "up to 30 million won" | media, claimed(상한 적용), 2025-07-04, SKT-06
 ```
@@ -85,6 +89,8 @@ INC-쿠팡-202511
     33,222,472 (exact) | "33,222,472명" | official_government, confirmed, 2026-06-11, CPG-02
   [affected_people] (people) 집단=회원이 아닌 정보주체 구분=total
     4,338,368 (exact) | "4,338,368명" | official_government, confirmed, 2026-06-11, CPG-02
+  [affected_people] (people) 구분=total
+    37,550,000 (approx) | "약 3,755만 명" | official_government, confirmed, 2026-06-11, CPG-02
   [affected_people] (people) 집단=고객 구분=increment
     165,000 (exact) | "16만5000여 명" | media, claimed(상한 적용), 2026-02-05, CPG-05
   [affected_people] (people) 집단=고객 구분=total
@@ -116,7 +122,7 @@ INC-쿠팡-202511
   [fine] (USD) 집단=과징금 구분=total
     408,000,000 (exact) | "$408m" | media, claimed(상한 적용), 2026-06-11, CPG-07
   [other] (단위 미상)
-    140,000,000 (exact) | "1.4억 회" | official_government, confirmed, 2026-02-10, CPG-01  ← 사람 확인: unit_unknown
+    148,056,502 (exact) | "148,056,502회" | official_government, confirmed, 2026-02-10, CPG-01  ← 사람 확인: unit_unknown
     148,056,502 (exact) | "1억4805만6502회" | media, claimed(상한 적용), 2026-02-10, CPG-06  ← 사람 확인: unit_unknown
 ```
 
@@ -133,5 +139,6 @@ INC-하나은행-202609
 
 ```
 금융권 16개사 합계 [affected_records] (records)
+    100,000 (approx) | "약 10만건" | official_government, confirmed, 2026-10-14, FIN-01
     100,000 (approx) | "약 10만건" | media, claimed(상한 적용), 2026-10-14, FIN-15
 ```

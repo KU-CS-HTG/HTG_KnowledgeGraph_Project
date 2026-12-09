@@ -1,19 +1,19 @@
 ﻿answer_id,incident,metric,group,basis,expected_value,qualifier,expected_status,verdict,graph_best_status,graph_rows,note
-MK01,SK텔레콤,affected_people,,total,23244649,exact,confirmed,없음,,,"LTE·5G 전체 이용자(알뜰폰 포함, 중복 제거). 개인정보위 2쪽. 건수(IMSI 기준)와는 다른 지표"
+MK01,SK텔레콤,affected_people,,total,23244649,exact,confirmed,일치,confirmed,"23,244,649명 (confirmed, SKT-02) 기준=total","LTE·5G 전체 이용자(알뜰폰 포함, 중복 제거). 개인정보위 2쪽. 건수(IMSI 기준)와는 다른 지표"
 MK02,SK텔레콤,affected_records,IMSI 기준,total,26960000,approx,confirmed,일치,confirmed,"약 2,696만건 (confirmed, SKT-01) 집단=IMSI 기준 기준=total ; 약 2,696만 건 (confirmed, SKT-02) 집단=IMSI 기준 기준=total ; 약 2696만 건 (claimed, SKT-04) 집단=IMSI 기준 기준=total ; 2696만건 (claimed, SKT-05) 집단=IMSI 기준 기준=total ; 26,957,749件 (claimed, SKT-07) 집단=IMSI 기준 기준=total","'약 2,696만 건'. 과기정통부·개인정보위가 같은 값을 씀"
 MK03,SK텔레콤,affected_records,유심 인증키(Ki),total,26144363,exact,confirmed,일치,confirmed,"26,144,363건 (confirmed, SKT-02) 집단=유심 인증키(Ki) 기준=total",암호화 없이 평문으로 저장한 Ki 건수
 MK04,SK텔레콤,fine,,,134791000000,exact,confirmed,일치,confirmed,"1,347억 9,100만 원 (confirmed, SKT-02) 기준=unspecified","개인정보위 과징금 1,347억 9,100만 원. '역대 최대'는 문서에 없는 언론 표현이라 값에 넣지 않음"
-MK05,SK텔레콤,fine,,,9600000,exact,confirmed,값이 다름,,"1,347억 9,100만 원 (confirmed, SKT-02) 기준=unspecified ; up to 30 million won (claimed, SKT-06) 집단=과태료 상한 기준=unspecified",유출 통지 지연 과태료 960만 원(과징금과 별개)
+MK05,SK텔레콤,fine,,,9600000,exact,confirmed,일치,confirmed,"960만 원 (confirmed, SKT-02) 집단=과태료 기준=component",유출 통지 지연 과태료 960만 원(과징금과 별개)
 MK06,SK텔레콤,data_volume,,total,9820000000,exact,confirmed,일치,confirmed,"9.82기가 바이트 (confirmed, SKT-01) 기준=total ; 9.82GB (claimed, SKT-04) 기준=total ; 9.82기가바이트(GB) (claimed, SKT-05) 기준=total",2025-04-18 유출된 유심 정보 9.82GB
 MK07,쿠팡,affected_records,,total,33673817,exact,confirmed,일치,confirmed,"3,367만 건 (confirmed, CPG-01) 기준=total ; 33.7 million customer accounts (confirmed, CPG-04) 집단=고객 계정 기준=total ; 3367만3817건 (claimed, CPG-06) 기준=total",회원정보 수정 페이지 조회 건수 기준(전체 유출 규모가 아님). 조사단 3쪽
-MK08,쿠팡,affected_people,,total,37550000,approx,confirmed,값이 다름,,"33,222,472명 (confirmed, CPG-02) 집단=회원 기준=total ; 4,338,368명 (confirmed, CPG-02) 집단=회원이 아닌 정보주체 기준=total ; 16만5000여 명 (claimed, CPG-05) 집단=고객 기준=increment ; more than 33 million customers (claimed, CPG-07) 집단=고객 기준=total ; 3370만 명 (claimed, CPG-08) 집단=고객 기준=total","개인정보위 '약 3,755만 명' = 회원 3,322만(계정 기준) + 비회원 433만(휴대전화번호 기준). 두 부분은 기준 단위가 다름"
+MK08,쿠팡,affected_people,,total,37550000,approx,confirmed,일치,confirmed,"약 3,755만 명 (confirmed, CPG-02) 기준=total","개인정보위 '약 3,755만 명' = 회원 3,322만(계정 기준) + 비회원 433만(휴대전화번호 기준). 두 부분은 기준 단위가 다름"
 MK09,쿠팡,affected_people,회원,total,33222472,exact,confirmed,일치,confirmed,"33,222,472명 (confirmed, CPG-02) 집단=회원 기준=total",계정 기준
 MK10,쿠팡,affected_people,회원이 아닌 정보주체,total,4338368,exact,confirmed,일치,confirmed,"4,338,368명 (confirmed, CPG-02) 집단=회원이 아닌 정보주체 기준=total",휴대전화번호 기준 최소 수치
-MK11,쿠팡,other,,,148056502,exact,confirmed,확정 구분 다름,claimed,"1억4805만6502회 (claimed, CPG-06) 기준=unspecified [사람 확인: unit_unknown]",배송지 목록 페이지 조회 횟수. 유출 건수와 다른 지표. 단위가 사전에 없어 사람 확인 표시(unit_unknown)가 붙는 것은 설계대로
+MK11,쿠팡,other,,,148056502,exact,confirmed,일치,confirmed,"148,056,502회 (confirmed, CPG-01) 기준=unspecified [사람 확인: unit_unknown] ; 1억4805만6502회 (claimed, CPG-06) 기준=unspecified [사람 확인: unit_unknown]",배송지 목록 페이지 조회 횟수. 유출 건수와 다른 지표. 단위가 사전에 없어 사람 확인 표시(unit_unknown)가 붙는 것은 설계대로
 MK12,쿠팡,fine,과징금,total,624681000000,exact,confirmed,일치,confirmed,"6,246억 8,100만 원 (confirmed, CPG-02) 집단=과징금 기준=total","쿠팡 과징금 6,246억 8,100만 원(한 문서에 합계 '6,249억'이 적혀 있지 않음: K4 정정)"
 MK13,쿠팡,fine,,component,423575000000,exact,confirmed,일치,confirmed,"4,235억 7,500만 원 (confirmed, CPG-02) 집단=과징금: 안전조치 의무 위반(유출 관련) 기준=component","유출 관련 안전조치 의무 위반 과징금 4,235억 7,500만 원"
 MK14,KB국민은행,affected_people,고객,total,99,exact,confirmed,일치,confirmed,"99명 (confirmed, FIN-03) 집단=고객 기준=total",2026-10-02 공지
 MK15,KB국민은행,affected_people,임직원,total,20,exact,confirmed,일치,confirmed,"20명 (confirmed, FIN-03) 집단=임직원 기준=total",전현직 임직원. 2026-10-02 공지
 MK16,신한은행,affected_people,고객,total,25000,approx,confirmed,일치,confirmed,"약 2만 5천여명 (confirmed, FIN-05) 집단=고객 기준=total ; 2만5000여명 (claimed, FIN-13) 집단=고객 기준=total ; 약 2만5000명 (claimed, FIN-15) 집단=고객 기준=total",'현재까지 약 2만 5천여 명'(잠정). 공지가 직접 밝힘
 MK17,하나은행,affected_people,고객,total,89,exact,confirmed,일치,confirmed,"89명 (confirmed, FIN-06) 집단=고객 기준=total ; 89명 (claimed, FIN-15) 집단=고객 기준=total",2026-10-03 공지
-MK18,(사건 밖),affected_records,,total,100000,approx,confirmed,확정 구분 다름,claimed,"약 10만건 (claimed, FIN-15) 기준=total","금융위 '약 10만건'(16개사 합계, 2026-10-14 잠정). 특정 사건의 수치가 아니라 사건 밖 수치로 둠"
+MK18,(사건 밖),affected_records,,total,100000,approx,confirmed,일치,confirmed,"약 10만건 (confirmed, FIN-01) 기준=total ; 약 10만건 (claimed, FIN-15) 기준=total","금융위 '약 10만건'(16개사 합계, 2026-10-14 잠정). 특정 사건의 수치가 아니라 사건 밖 수치로 둠"
