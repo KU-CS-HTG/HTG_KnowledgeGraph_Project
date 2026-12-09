@@ -168,6 +168,8 @@ def build(docs: list[dict], incidents: list[dict], bb: L.Backbone, records: dict
                             "quote_verified": str(bool(t.get("quote_verified"))).lower(), "origin": "document", "confidence": "", "counted": "", "reviewed_by": ""})
     for d in docs:                                                     # 수치 기록 → Measurement 노드 + Incident -HAS_MEASUREMENT-> Measurement
         for idx, m in enumerate(d.get("measurements", [])):
+            if not m.get("incident_id") and not (m.get("incident") or "").strip() and (m.get("scope") or "").strip():
+                continue                                                # 사건 밖 수치(예: 16개사 합계)는 노드로 만들지 않고 measurements.md에만 둔다
             if not m.get("incident_id"):
                 g.skip("수치가 가리키는 사건을 문서의 사건 언급에서 찾지 못함", f"{d['doc_id']}: {m.get('incident')} / {m.get('raw')}")
                 continue
@@ -211,6 +213,10 @@ def write_measurement_report(docs: list[dict], incidents: list[dict], out: Path)
     for inc in sorted(incidents, key=lambda i: i["incident_id"]):
         s = M.summarize_measurements(recs, inc["incident_id"], len(mention_docs.get(inc["incident_id"], ())))
         lines += ["```", M.render_measurements(s), "```", ""]
+    unscoped = M.summarize_unscoped([{**m, "doc_id": d["doc_id"]} for d in docs for m in d.get("measurements", []) if not m.get("incident_id")])
+    if unscoped:
+        lines += ["# 특정 사건에 속하지 않는 수치", "", "- 여러 기관의 합계처럼 사건 하나의 피해가 아닌 수치. 그래프의 Measurement 노드로 만들지 않고 이 보고서에만 둔다.", "",
+                  "```", M.render_unscoped(unscoped), "```", ""]
     (out / "measurements.md").write_text("\n".join(lines), encoding="utf-8")
     return len(recs)
 

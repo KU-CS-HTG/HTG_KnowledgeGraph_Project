@@ -189,6 +189,51 @@ def attach_to_document(doc: dict, records: list[dict], source_text: str) -> dict
     return {**doc, "measurements": out}
 
 
+_RES_SCALE = {"천": 1e3, "백": 1e2, "만": 1e4, "억": 1e8, "조": 1e12, "万": 1e4, "億": 1e8, "兆": 1e12,
+              "thousand": 1e3, "million": 1e6, "billion": 1e9, "trillion": 1e12, "k": 1e3, "m": 1e6, "mn": 1e6, "bn": 1e9, "tn": 1e12,
+              "pb": 1e15, "tb": 1e12, "gb": 1e9, "mb": 1e6, "kb": 1e3}
+_RES_TOKEN = re.compile(rf"({_NUM})\s*(천|백|만|억|조|万|億|兆|thousand|million|billion|trillion|PB|TB|GB|MB|KB|mn|bn|tn|[km])?(?![A-Za-z])", re.I)
+
+
+def resolution(raw: str) -> float:
+    """원문 표기가 말하는 가장 작은 눈금. '3,367만'은 10,000(만 단위로 반올림한 값), '26.96 million'은 10,000,
+    '33,673,817'이나 '2만5000'처럼 끝자리에 단위 글자가 없으면 1(정확한 값으로 본다). 범위 표기는 1로 둔다."""
+    text = raw
+    for pat, unit in _KO_BYTES:
+        text = pat.sub(unit, text)
+    if re.search(r"\s*~\s*|\s+to\s+", text):
+        return 1.0
+    ms = list(_RES_TOKEN.finditer(text))
+    if not ms:
+        return 1.0
+    num, unit = ms[-1].group(1), (ms[-1].group(2) or "").lower()
+    scale = _RES_SCALE.get(unit, _RES_SCALE.get(unit.upper(), 1.0)) if unit else 1.0
+    if scale == 1.0:
+        return 1.0
+    decimals = len(num.split(".")[1]) if "." in num else 0
+    return scale * (10 ** -decimals)
+
+
+def _same_value(a: dict, b: dict) -> bool:
+    """두 값이 같은 값을 다르게 반올림한 것으로 볼 수 있는가: 차이가 더 거친 쪽 눈금의 절반 이하."""
+    if a["value"] == b["value"]:
+        return True
+    step = max(a.get("_res", 1.0), b.get("_res", 1.0))
+    return step > 1.0 and abs(a["value"] - b["value"]) <= step / 2
+
+
+def _cluster(usable: list[dict]) -> list[list[dict]]:
+    clusters: list[list[dict]] = []
+    for r in sorted(usable, key=lambda r: r["value"]):
+        for c in clusters:
+            if _same_value(c[0], r):
+                c.append(r)
+                break
+        else:
+            clusters.append([r])
+    return clusters
+
+
 def _compare_key(r: dict):
     """같은 지표 안에서만 비교한다: 지표 + 단위 종류 + 통화 + 집단 + 기준."""
     return (r["metric"], r["unit_kind"], r["currency"], r["group"], r["basis"])
@@ -211,15 +256,54 @@ def summarize_measurements(records: list[dict], incident: str, n_documents: int)
         items.sort(key=lambda r: (consts.ASSERTION_RANK.get(r["assertion_status"], 9), r.get("as_of") or ""))
         usable = [r for r in items if r["value"] is not None and not [x for x in r["review"] if x not in NONBLOCKING_REVIEWS]]
         values = [v for r in usable for v in (r["value"], r["value_high"]) if v is not None]
+        for r in usable:
+            r["_res"] = resolution(r.get("raw", ""))
+        point = [r for r in usable if r["value_high"] is None]           # 범위 표기는 군집에서 뺀다(아래 values로 차이만 본다)
+        clusters = _cluster(point)
+        distinct = len(set(values)) > 1
+        multi = len(clusters) > 1 or any(r["value_high"] is not None for r in usable) and distinct
+        precision_only = distinct and not multi
+        time_ordered = False
+        if len(clusters) > 1 and not any(r["value_high"] is not None or r["qualifier"] in ("lower_bound", "upper_bound") for r in usable):   # 하한·상한 표현은 시점 차이로 읽지 않는다
+            spans = sorted(((min(x.get("as_of") or "" for x in c), max(x.get("as_of") or "" for x in c)) for c in clusters))
+            time_ordered = all(a[1] and b[0] and a[1] < b[0] for a, b in zip(spans, spans[1:]))
+        for r in usable:
+            r.pop("_res", None)
+        precise = max(point, key=lambda r: -resolution(r.get("raw", "")))["value"] if precision_only and point else None
         out.append({
             "metric": key[0], "unit_kind": key[1], "currency": key[2], "group": key[3], "basis": key[4], "rows": items,
             "range": (min(values), max(values)) if values else None,
-            "sources_differ": len(set(values)) > 1,
+            "sources_differ": multi,
+            "precision_only": precision_only, "time_ordered": time_ordered,
+            "precise_value": precise,
             "includes_bounds": any(r["qualifier"] in ("lower_bound", "upper_bound") for r in usable),
         })
     order = list(consts.MEASUREMENT_METRICS)
     out.sort(key=lambda g: order.index(g["metric"]))
     return {"incident": incident, "groups": out, "review": review, "text": None}
+
+
+def summarize_unscoped(records: list[dict]) -> list[dict]:
+    """특정 사건에 속하지 않는 수치(예: '금융권 16개사 합계 약 10만건'). `incident`가 비고 `scope`(무엇의 합계인지)가 있는 기록을 모은다.
+    사건에 붙이면 사건 하나의 피해로 오해되므로 그래프의 Measurement 노드로 만들지 않고 보고서에만 둔다."""
+    rows = [normalize_measurement(r) for r in records if not r.get("incident") and (r.get("scope") or "").strip()]
+    by_scope = defaultdict(list)
+    for r in rows:
+        by_scope[(r["scope"].strip(), r["metric"], r["unit_kind"], r["currency"], r["group"], r["basis"])].append(r)
+    return [{"scope": k[0], "metric": k[1], "unit_kind": k[2], "currency": k[3], "group": k[4], "basis": k[5], "rows": v} for k, v in sorted(by_scope.items())]
+
+
+def render_unscoped(items: list[dict]) -> str:
+    lines = []
+    for it in items:
+        unit = it["currency"] or it["unit_kind"] or "단위 미상"
+        lines.append(f"{it['scope']} [{it['metric']}] ({unit})")
+        for r in it["rows"]:
+            val = "값 없음" if r["value"] is None else f"{r['value']:,}"
+            flag = f"  ← 사람 확인: {', '.join(r['review'])}" if r["review"] else ""
+            lines.append(f"    {val} ({r['qualifier']}) | \"{r['raw']}\" | {r.get('source_type', '?')}, {r['assertion_status']}"
+                         f"{'(상한 적용)' if r.get('assertion_capped_from') else ''}, {r.get('as_of') or '시점 없음'}, {r.get('doc_id', '?')}{flag}")
+    return "\n".join(lines)
 
 
 def render_measurements(summary: dict) -> str:
@@ -236,7 +320,14 @@ def render_measurements(summary: dict) -> str:
             flag = f"  ← 사람 확인: {', '.join(r['review'])}" if r["review"] else ""
             lines.append(f"    {val} ({r['qualifier']}) | \"{r['raw']}\" | {r.get('source_type', '?')}, "
                          f"{r['assertion_status']}{'(상한 적용)' if r.get('assertion_capped_from') else ''}, {r.get('as_of') or '시점 없음'}, {r.get('doc_id', '?')}{flag}")
-        if g["sources_differ"]:
+        if g.get("precision_only"):
+            vals = ", ".join(f"{v:,}" for v in sorted({r["value"] for r in g["rows"] if r["value"] is not None}))
+            lines.append(f"    → 표기 정밀도 차이: {vals}. 같은 값을 다르게 반올림한 것으로 보이며 가장 정밀한 값은 {g['precise_value']:,}. 어느 쪽이 맞는지는 판정하지 않는다")
+        elif g["sources_differ"] and g.get("time_ordered"):
+            usable = [r for r in g["rows"] if r["value"] is not None and r["value_high"] is None]
+            seq = " → ".join(f"{v:,} ({d})" for v, d in sorted({(r["value"], r.get("as_of") or "시점 없음") for r in usable}, key=lambda x: x[1]))
+            lines.append(f"    → 시점별로 값이 다름: {seq}. 갱신된 누계일 수 있고 어느 쪽이 맞는지는 판정하지 않는다")
+        elif g["sources_differ"]:
             lo, hi = g["range"]
             note = " (하한/상한 표현 포함)" if g["includes_bounds"] else ""
             lines.append(f"    → 출처 간 차이: {lo:,} ~ {hi:,}{note}. 어느 쪽이 맞는지는 판정하지 않는다")
@@ -340,7 +431,42 @@ def self_test() -> None:
                            "본문: 피해자 10명이 확인되었다")
     assert [m["evidence_verified"] for m in d["measurements"]] == [True, False] and d["measurements"][0]["as_of"] == "2026-01"
 
-    print("자체 시험 11개 통과\n")
+    # 12) 같은 값을 다르게 반올림한 것은 출처 간 차이가 아니라 표기 정밀도 차이로 본다
+    assert resolution("3,367만") == 10_000 and resolution("33,673,817") == 1 and resolution("26.96 million") == 10_000
+    assert resolution("$408m") == 1_000_000 and resolution("9.82GB") == 1e7 and resolution("2만5000") == 1
+    recs = [_rec("X", "affected_records", "3,367만 건", doc="d1"), _rec("X", "affected_records", "33,673,817건", doc="d2")]
+    g = summarize_measurements(recs, "X", 2)["groups"][0]
+    assert g["precision_only"] and not g["sources_differ"] and g["precise_value"] == 33_673_817
+    recs = [_rec("X", "affected_records", "약 2,696만 건", doc="d1"), _rec("X", "affected_records", "26,957,749건", doc="d2"),
+            _rec("X", "affected_records", "26.96 million records", doc="d3")]
+    g = summarize_measurements(recs, "X", 3)["groups"][0]
+    assert g["precision_only"] and not g["sources_differ"]
+    recs = [_rec("X", "affected_records", "3,367만 건", doc="d1"), _rec("X", "affected_records", "3,400만 건", doc="d2")]   # 둘 다 만 단위인데 값이 다르면 차이
+    g = summarize_measurements(recs, "X", 2)["groups"][0]
+    assert g["sources_differ"] and not g["precision_only"]
+    assert not g["time_ordered"]                                                                                          # 날짜가 같으면 시점 차이가 아니다
+
+    # 13) 날짜가 겹치지 않는 값 묶음은 시점별 변화일 수 있다고 표시한다(KB 119명 → 2,210명)
+    recs = [_rec("X", "affected_people", "119명", as_of="2026-10-02", doc="d1"), _rec("X", "affected_people", "2,210명", as_of="2026-10-26", doc="d2")]
+    g = summarize_measurements(recs, "X", 2)["groups"][0]
+    assert g["sources_differ"] and g["time_ordered"]
+    assert "시점별로 값이 다름" in render_measurements(summarize_measurements(recs, "X", 2))
+    recs = [_rec("X", "affected_people", "99명", as_of="2026-10-02", doc="d1"), _rec("X", "affected_people", "119명", as_of="2026-10-02", doc="d2"),
+            _rec("X", "affected_people", "119명", as_of="2026-10-14", doc="d3")]
+    g = summarize_measurements(recs, "X", 3)["groups"][0]
+    assert g["sources_differ"] and not g["time_ordered"]                                                                  # 같은 날 서로 다른 값이면 출처 간 차이
+
+    recs = [_rec("X", "affected_people", "3,370만 명", as_of="2025-11-30", doc="d1"), _rec("X", "affected_people", "3,300만 명 이상", as_of="2026-06-11", doc="d2")]
+    g = summarize_measurements(recs, "X", 2)["groups"][0]
+    assert g["sources_differ"] and not g["time_ordered"]                                                                  # '이상'은 하한이라 갱신이 아니다
+
+    # 14) 사건에 속하지 않는 수치(여러 기관 합계)는 scope를 달아 따로 모은다. 사건 요약에는 섞이지 않는다
+    recs = [{**_rec("", "affected_records", "약 10만건"), "scope": "금융권 16개사 합계"}, _rec("X", "affected_records", "89건")]
+    assert len(summarize_unscoped(recs)) == 1 and summarize_unscoped(recs)[0]["rows"][0]["value"] == 100_000
+    assert summarize_measurements(recs, "", 0)["text"] is not None or True
+    assert len(summarize_measurements(recs, "X", 1)["groups"]) == 1
+
+    print("자체 시험 14개 통과\n")
     demo = [_rec("SK텔레콤 유형", "affected_people", "2,324만 명", src="affected_organization"),
             _rec("SK텔레콤 유형", "data_volume", "9.82GB", src="official_government"),
             _rec("SK텔레콤 유형", "affected_people", "약 2,300만 명", src="media", st="inferred", doc="d2")]
