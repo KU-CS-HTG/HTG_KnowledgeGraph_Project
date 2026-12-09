@@ -3,7 +3,7 @@
 원본 ClimateKG 코드를 고쳐 쓰는 대신, 보안 분야용 코드를 이 폴더에 새로 쓰고 원본은 `_original_climatekg/`에 읽기 전용으로 두었다(출처 커밋은 그 폴더의 README).
 LLM은 Gemini에서 **Claude**로 바꿨다. 모델은 `llm.py`에서만 부른다.
 
-**상태: 구조와 가짜 응답 시험까지만 확인했다. 실제 LLM으로 실행한 적이 없고, 추출 품질도 평가하지 않았다.**
+**상태: 구조와 가짜 응답 시험까지만 확인했다. 실제 API로 자동 추출을 실행한 적이 없고, 추출 품질도 평가하지 않았다. 파일럿 37건의 추출 결과는 Claude Code 세션이 직접(손으로) 만든 것이며, 그 뒤의 연결·그래프 내보내기·질의 대조는 실제로 실행했다.**
 
 ## 원본과의 대응
 
@@ -16,7 +16,7 @@ LLM은 Gemini에서 **Claude**로 바꿨다. 모델은 `llm.py`에서만 부른�
 | `find_papers.py`, `parse_pdfs_olmocr.py` | `doc_text.py` | pdf(pdftotext), hwpx, html, txt, md에서 본문 추출. `.hwp`는 미지원 |
 | `entity_linking.py` (1,568줄, 모든 종류를 임베딩 0.8로 합치고 애매하면 LLM) | `entity_linking.py` | 종류마다 다른 규칙(아래 "개체 연결 규칙"). 임계값 자동 합치기 없음. Neo4j 세션 없이 파일만 읽고 쓴다 |
 | `create_embeddings.py` | `embedding_eval.build_index` + `SemanticMatcher` | 색인을 실행 때 만든다(약 1분, CPU). 저장 파일은 아직 없음 |
-| `kg_create/neo4j_v2.py` (그래프에 직접 적재) | `graph_export.py` | 파일로 먼저 내보낸다: 노드 CSV, 관계 CSV, Neo4j용 `load.cypher`. 실제 Neo4j에 넣어 본 적은 없다 |
+| `kg_create/neo4j_v2.py` (그래프에 직접 적재) | `graph_export.py` | 파일로 먼저 내보낸다: 노드 CSV, 관계 CSV, Neo4j용 `load.cypher`. Neo4j에는 사용자가 Docker로 적재해 행 수가 파이썬 결과와 맞는 것을 확인했다(이전 버전 그래프 기준, 지금 그래프로 다시 확인하지는 않았다) |
 | `validation_agent.py`, `evaluation_agent.py`, `evidence_validation_agent.py` | **아직 안 함** | 같은 `llm.py`로 옮길 예정. 근거 문장 검사로 일부 대체 가능한지 먼저 본다 |
 
 ## 실행
