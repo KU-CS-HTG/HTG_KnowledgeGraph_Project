@@ -74,9 +74,9 @@ INC-신한은행-202609
   [affected_records] (records) 구분=total
     25,000 (exact) | "2만5000여건" | media, claimed(상한 적용), 2026-10-01, FIN-13
   [affected_records] (records) 집단=주민등록번호 구분=component
-    66 (exact) | "66건" | media, claimed(상한 적용), 2026-10-01, FIN-13  ← 사람 확인: unknown_group
+    66 (exact) | "66건" | media, claimed(상한 적용), 2026-10-01, FIN-13
   [affected_records] (records) 집단=연계정보(CI) 구분=component
-    97 (exact) | "97건" | media, claimed(상한 적용), 2026-10-01, FIN-13  ← 사람 확인: unknown_group
+    97 (exact) | "97건" | media, claimed(상한 적용), 2026-10-01, FIN-13
 ```
 
 ```
@@ -124,10 +124,5 @@ INC-쿠팡-202511
 INC-하나은행-202609
   [affected_people] (people) 집단=고객 구분=total
     89 (exact) | "89명" | affected_organization, confirmed, 2026-10-03, FIN-06
-```
-
-```
-INC-하나은행-202610
-  [affected_people] (people) 집단=고객 구분=total
     89 (exact) | "89명" | media, claimed(상한 적용), 2026-10-14, FIN-15
 ```
