@@ -10,6 +10,7 @@
   4. 모든 사건에 (a), (b), (c) 칸이 있는가. 칸이 비어 있어도 상태(slot_state)로 기록돼 있는가
 """
 import csv
+import json
 import re
 import sys
 from pathlib import Path
@@ -46,6 +47,9 @@ def check(key=KEY, facts=FACTS):
     cwe = _ids(EXPORT / "cwe_weaknesses.csv")
     tech = _ids(EXPORT / "attack_techniques.csv")
     soft = _ids(EXPORT / "attack_software.csv")
+    local = HERE / "data" / "local_software.json"                    # 우리가 등록한 소프트웨어(LS0001…)
+    if local.exists():
+        soft |= set(json.loads(local.read_text(encoding="utf-8")).get("entries", {}))
     kev_text = (EXPORT / "kev.csv").read_text(encoding="utf-8-sig")
     seen, coverage = set(), {}
     for i, r in enumerate(rows, 2):
@@ -67,7 +71,7 @@ def check(key=KEY, facts=FACTS):
             problems.append(f"{i}: fact_rows가 비어 있음(근거 없는 정답 금지. 아직 평가하지 않은 칸만 예외)")
         for c in filter(None, (x.strip() for x in r["standard_candidates"].split(";"))):
             ok = (c in cwe if c.startswith("CWE-") else c in tech if c.startswith("T")
-                  else c in soft if re.fullmatch(r"S\d{4}", c)
+                  else c in soft if re.fullmatch(r"L?S\d{4}", c)
                   else (c + ",") in kev_text if c.startswith("CVE-")
                   else c in consts.ACTOR_ORIGIN_SEED)
             if not ok:

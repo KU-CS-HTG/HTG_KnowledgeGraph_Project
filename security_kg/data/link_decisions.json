@@ -43,12 +43,12 @@
     "MalwareFamily|remote-control agent (k2f_lua_build)": {
       "entity_type": "MalwareFamily",
       "instance": "remote-control agent (K2F_LUA_BUILD)",
-      "decision": "new",
-      "node_id": "",
-      "node_name": "",
+      "decision": "link",
+      "node_id": "LS0001",
+      "node_name": "NIKKE PC 런처 원격 제어 에이전트 (K2F Lua)",
       "by": "Taegyu",
-      "at": "2026-12-03",
-      "note": ""
+      "at": "2026-12-09",
+      "note": "같은 악성코드라는 사용자 결정(LS0001에 합침)"
     },
     "Vulnerability|dirtycow": {
       "entity_type": "Vulnerability",
@@ -73,22 +73,22 @@
     "MalwareFamily|악성 lua 에이전트(k2f_chan)": {
       "entity_type": "MalwareFamily",
       "instance": "악성 Lua 에이전트(k2f_chan)",
-      "decision": "new",
-      "node_id": "",
-      "node_name": "",
+      "decision": "link",
+      "node_id": "LS0001",
+      "node_name": "NIKKE PC 런처 원격 제어 에이전트 (K2F Lua)",
       "by": "Taegyu",
-      "at": "2026-12-07",
-      "note": "뼈대에 후보가 없습니다. 이름이 일반 설명어라 k2f_chan을 대표 이름으로 쓰는 편이 안전합니다."
+      "at": "2026-12-09",
+      "note": "같은 악성코드라는 사용자 결정(LS0001에 합침)"
     },
     "MalwareFamily|원격 제어 에이전트": {
       "entity_type": "MalwareFamily",
       "instance": "원격 제어 에이전트",
-      "decision": "new",
-      "node_id": "",
-      "node_name": "",
+      "decision": "link",
+      "node_id": "LS0001",
+      "node_name": "NIKKE PC 런처 원격 제어 에이전트 (K2F Lua)",
       "by": "Taegyu",
-      "at": "2026-12-08",
-      "note": "LVI-05·06의 에이전트와 같은 악성코드로 보이나 LVI-07은 이름 없이 일반 명사만 써서 우선 새 노드로 둠(합치기는 나중에 일괄 정리)"
+      "at": "2026-12-09",
+      "note": "같은 악성코드라는 사용자 결정(LS0001에 합침)"
     },
     "Organization|산은캐피탈": {
       "entity_type": "Organization",
@@ -101,5 +101,48 @@
       "note": ""
     }
   },
-  "history": []
+  "history": [
+    {
+      "replaced": {
+        "entity_type": "MalwareFamily",
+        "instance": "remote-control agent (K2F_LUA_BUILD)",
+        "decision": "new",
+        "node_id": "",
+        "node_name": "",
+        "by": "Taegyu",
+        "at": "2026-12-03",
+        "note": ""
+      },
+      "by": "Taegyu",
+      "at": "2026-12-09"
+    },
+    {
+      "replaced": {
+        "entity_type": "MalwareFamily",
+        "instance": "악성 Lua 에이전트(k2f_chan)",
+        "decision": "new",
+        "node_id": "",
+        "node_name": "",
+        "by": "Taegyu",
+        "at": "2026-12-07",
+        "note": "뼈대에 후보가 없습니다. 이름이 일반 설명어라 k2f_chan을 대표 이름으로 쓰는 편이 안전합니다."
+      },
+      "by": "Taegyu",
+      "at": "2026-12-09"
+    },
+    {
+      "replaced": {
+        "entity_type": "MalwareFamily",
+        "instance": "원격 제어 에이전트",
+        "decision": "new",
+        "node_id": "",
+        "node_name": "",
+        "by": "Taegyu",
+        "at": "2026-12-08",
+        "note": "LVI-05·06의 에이전트와 같은 악성코드로 보이나 LVI-07은 이름 없이 일반 명사만 써서 우선 새 노드로 둠(합치기는 나중에 일괄 정리)"
+      },
+      "by": "Taegyu",
+      "at": "2026-12-09"
+    }
+  ]
 }

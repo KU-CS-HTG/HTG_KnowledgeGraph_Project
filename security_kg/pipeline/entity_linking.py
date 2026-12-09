@@ -31,6 +31,7 @@ import actors  # noqa: E402
 import incident_review as IR  # noqa: E402
 import measurement_groups as MG  # noqa: E402
 import link_decisions as LD  # noqa: E402
+import local_software as LS  # noqa: E402
 import incident_resolution as ir  # noqa: E402
 
 LLM_LINK_REQUIRES_HUMAN = consts.MAPPING_REQUIRES_HUMAN_CONFIRMATION     # D6과 같은 정책: 파일럿에서는 AI가 고른 연결을 사람이 확인
@@ -116,7 +117,8 @@ class Backbone:
     def load(cls, data_dir: Path | None = None) -> "Backbone":
         d = data_dir or ROOT / "data"
         load = lambda n: json.load(open(d / n, encoding="utf-8"))
-        return cls(load("attack_catalog.json"), load("cwe_catalog.json"), load("kev.json"), load("misp_threat_actors.json"),
+        attack = LS.merge(load("attack_catalog.json"), LS.load(d / "local_software.json"))     # 우리가 등록한 소프트웨어(LS0001…)를 합친다
+        return cls(attack, load("cwe_catalog.json"), load("kev.json"), load("misp_threat_actors.json"),
                    load("actor_decisions.json"), LD.load(d / "link_decisions.json"), IR.load(d / "incident_decisions.json"))
 
     def semantic_names(self) -> dict:

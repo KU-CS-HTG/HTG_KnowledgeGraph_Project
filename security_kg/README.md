@@ -400,6 +400,17 @@ CISA의 매핑 지침은 모든 행동이 ATT&CK에 있는 것은 아니라고 �
 | `Vulnerability`(전체) | CVE 레코드 | `backbone.lookup_cve` | **전체 목록은 못 받음.** 번호로 한 건씩 조회해 존재 확인, CWE, 제품 이름을 가져옴 |
 | `Product` | NVD CPE 사전 | **없음** | NVD API가 이 환경에서 막혀 받지 못함. CVE 레코드의 vendor/product 이름만 가능 |
 
+### 우리가 등록하는 소프트웨어 (`pipeline/local_software.py`, 결정 저장소는 `data/local_software.json`)
+
+문서마다 이름이 다른 같은 악성코드는 ATT&CK 목록에 없으면 새 노드가 이름 수만큼 생긴다. 사람이 "같다"고 판단한 것은 **ATT&CK 파일을 고치지 않고** 별도 파일에 한 항목으로 등록한다(2026-12-09 결정, 첫 사례는 레벨인피니트 사건의 원격 제어 에이전트 세 이름).
+
+- ID는 `LS0001` 형식이다. MITRE 번호(`S0001`)와 겹치지 않고, 외부 표준과 우리가 정한 것이 섞이지 않는다.
+- 항목마다 `by`, `at`, `note`(같다고 본 근거)를 남기고, 고치면 이전 값은 `history`에 남는다.
+- 이름·별칭이 MITRE 소프트웨어 이름·별칭이나 다른 로컬 항목과 겹치면 등록되지 않는다(겹치면 ATT&CK 번호로 연결해야 한다).
+- `Backbone.load`가 `attack["software"]`에 합치면서 `origin: "local"`로 구분한다. 그 뒤로 정확한 이름·별칭 일치로 자동 연결되고, 링크 판정표의 `연결`에서 `judge_id`에 `LS0001`을 적을 수 있고, 정답표의 `standard_candidates`에도 쓸 수 있다. 내보낸 노드 CSV의 `origin` 열은 `backbone`이 아니라 `local`이다.
+- **같은 악성코드가 반복되는 일반 절차:** (1) 같다고 판단한 이름을 확인한다 (2) `python pipeline/local_software.py add --name "대표 이름" --alias "이름1" --alias "이름2" --by <판단자> --note "근거"` (3) 별칭으로 넣지 않는 일반 명사(예: "원격 제어 에이전트")는 링크 판정표에서 `연결`(`judge_id`=`LS0001`)로 적는다 (4) 다시 연결하고 그래프를 만든다.
+- 한계: 같다는 판단은 사람의 것이라 근거가 약하면 틀릴 수 있고, 일반 명사를 연결하면 다른 사건의 같은 표현도 같은 항목으로 간다(이름 단위 결정). 목록에 `techniques`를 채우는 기능은 없다(비어 있어 `USES_TECHNIQUE` 유도 관계가 생기지 않음).
+
 ### KEV의 CWE: 출처별로 보관 (`enrich-kev`)
 
 KEV의 `cwes`는 CISA가 붙인 값이고, 같은 CVE의 CVE 레코드에는 발급 기관(CNA)과 CISA의 보강 정보(ADP)가 따로 CWE를 붙인다. 셋은 다를 수 있어서 **합치지 않고 출처별로 담는다.**
@@ -651,6 +662,8 @@ python attack_mapping.py      # 기법 층 규칙 자체 시험(16개)
 python incident_resolution.py # 사건 해소 규칙 자체 시험(12개)
 python measurements.py        # 수치 층 규칙 자체 시험(11개)
 python measurement_groups.py --self-test   # 집단 이름 정규화 자체 시험
+python pipeline/local_software.py --self-test   # 로컬 소프트웨어 등록 규칙 시험
+python pipeline/local_software.py check        # data/local_software.json 검사
 python answer_key.py          # 정답표 초안 검사(근거 행과 표준 후보 ID의 존재)
 python answer_key.py --self-test
 python kev_conflict_sample.py --self-test   # KEV CWE 충돌 표본 분류 시험

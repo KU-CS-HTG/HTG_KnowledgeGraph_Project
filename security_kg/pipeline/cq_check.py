@@ -31,7 +31,8 @@ INCIDENT_ORGS = {"레벨인피니트": ["레벨인피니트"], "SK텔레콤": ["
                  "2026 금융권": ["신한은행", "KB국민은행", "하나은행", "unknown-org"]}
 # 정답표 행 하나가 은행 한 곳이나 캠페인처럼 사건 묶음의 일부만 묻는 경우의 범위(행 단위로 INCIDENT_ORGS를 덮어쓴다).
 # 범위가 없으면 같은 칸의 다른 은행 항목이 섞여 '확정된 답이 없어야 한다'가 잘못 걸린다.
-ROW_SCOPE = {"AK-F04": ["unknown-org"], "AK-F05": ["KB국민은행", "하나은행"], "AK-F06": ["신한은행"], "AK-F07": ["신한은행"]}
+ROW_SCOPE = {"AK-F04": ["unknown-org"], "AK-F05": ["KB국민은행", "하나은행"], "AK-F06": ["신한은행"], "AK-F07": ["신한은행"],
+             "AK-F08": ["신한은행"], "AK-F09": ["하나은행"], "AK-F10": ["신한은행"]}
 SLOT_OF = {"a": "a_vulnerability", "b": "b_weakness_or_failure", "c": "c_technique"}
 CONTEXT_OF = {"ref": ["actor_origin", "attribution", "account_owner_origin"], "asset": ["affected_asset"]}
 

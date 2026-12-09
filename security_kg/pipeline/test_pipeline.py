@@ -275,6 +275,33 @@ def test_graph_export():
         assert mrows[0]["group"] == "고객" and mrows[0]["basis"] == "increment" and "n.`group` = row.group" in cy and "toInteger(row.value)" in cy
         assert G.write_measurement_report(docs["docs"], docs["incidents"], out) == 1 and "구분=increment" in (out / "measurements.md").read_text(encoding="utf-8")
 
+def test_local_software():
+    """우리가 등록한 소프트웨어(LS0001…): 이름·별칭으로 자동 연결되고, 링크 판정의 `연결` 대상이 되며, MITRE 항목과 구분된다."""
+    import entity_linking as L
+    import link_decisions as LD
+    import local_software as LS
+
+    reg = LS.empty()
+    lid = LS.add(reg, "시험용 원격 에이전트", ["test-agent (build x)", "시험 에이전트"], "T", "같은 악성코드라고 판단", "2026-12-09", lid="LS9999")   # 실제 등록 ID와 겹치지 않게
+    bb = L.Backbone.load()
+    bb.link_decisions, bb.incident_decisions = LD.empty(), __import__("incident_review").empty()
+    assert lid not in bb.attack["software"]                                                # 합치기 전에는 목록에 없다
+    LS.merge(bb.attack, reg)
+    bb.software_idx = __import__("actors").build_software_index(bb.attack)
+    assert LS.check(reg, bb.attack["software"]) == []
+    r = L.link_entity("MalwareFamily", "TEST-AGENT (build X)", bb)                        # 별칭 일치(대소문자 무시)로 자동 연결
+    assert r["status"] == "linked" and r["node_id"] == lid and bb.attack["software"][lid]["origin"] == "local"
+    assert LD.validate_target("MalwareFamily", lid.lower(), bb)[0]                          # 링크 판정표의 `연결` 대상
+    assert bb.attack["software"]["S1161"].get("origin") != "local"                           # MITRE 항목은 구분됨
+    reg2 = LS.empty()
+    LS.add(reg2, "BPFDoor 변종", ["bpfdoor"], "T", "n", "2026-12-09")                       # MITRE 이름과 겹치면 막는다
+    assert any("MITRE" in p for p in LS.check(reg2, bb.attack["software"]))
+    # 실제 data/local_software.json이 규칙을 지키고 시험 목록과 섞이지 않았는지
+    real = L.Backbone.load()
+    assert LS.check(LS.load(), real.attack["software"]) == []
+    LS.self_test()
+
+
 def test_incident_review():
     """합치지 못한 사건을 사람이 판정하면 사건 해소에 반영된다. 판정은 사건 ID가 아니라 언급 키로 저장된다."""
     import json as _json
@@ -721,6 +748,7 @@ def main():
     assert E.summarize(rows)["by_kind"]["Technique"] == {"n": 1, "top1": 1, "top3": 1}
     assert len(E.build_index()["ThreatActor"]) > 178, "별칭이 색인에 들어가지 않음"
     test_entity_linking()
+    test_local_software()
     test_link_review()
     test_campaign_review()
     test_graph_export()
