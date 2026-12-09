@@ -114,7 +114,7 @@ BACKBONE_ENTITY_TYPES = {
     "Weakness": "CWE",
     "Technique": "MITRE ATT&CK (STIX 2.1)",
     "Tactic": "MITRE ATT&CK (STIX 2.1)",
-    "MalwareFamily": "MITRE ATT&CK software (+ MISP galaxy aliases)",
+    "MalwareFamily": "MITRE ATT&CK software (+ MISP galaxy aliases) + data/local_software.json (LS0001…, 사람이 등록)",
     "ThreatActor": "MITRE ATT&CK groups (+ MISP galaxy aliases)",
     "Product": "NVD CPE dictionary (partial; names vary)",
     "RootCause": "hand-written seed list below (needs expert review)",

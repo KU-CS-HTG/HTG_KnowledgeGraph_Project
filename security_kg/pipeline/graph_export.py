@@ -28,8 +28,10 @@ from _paths import consts  # noqa: I001  (먼저 불러와야 상위 폴더의 �
 
 import attack_mapping as AM  # noqa: E402
 import entity_linking as L  # noqa: E402
+import local_software as LS  # noqa: E402
 import technique_mapping as TM  # noqa: E402
 
+LOCAL_SOFTWARE = set(LS.load().get("entries", {}))      # data/local_software.json의 ID(LS0001…)
 NODE_COLS = ["node_id", "name", "status", "origin", "method", "docs", "surface_forms", "decided_by"]
 INCIDENT_COLS = ["breached_org", "needs_review", "review_reasons"]
 MEASUREMENT_COLS = ["metric", "raw", "value", "value_high", "unit_kind", "currency", "qualifier", "group", "basis", "as_of", "review"]
@@ -69,8 +71,10 @@ class Graph:
         et = lk["entity_type"]
         n = self.nodes.get(key)
         if n is None:
+            is_local = et == "MalwareFamily" and key.split(":", 1)[1] in LOCAL_SOFTWARE        # 우리가 등록한 소프트웨어는 외부 표준(backbone)과 구분한다
             n = self.nodes[key] = {"node_id": key, "label": et, "name": lk.get("node_name") or lk["instance"], "status": lk["status"],
-                                   "origin": origin or ("backbone" if lk["status"] == "linked" and et in consts.BACKBONE_ENTITY_TYPES else "document"),
+                                   "origin": origin or ("local" if is_local and lk["status"] == "linked" else
+                                                        "backbone" if lk["status"] == "linked" and et in consts.BACKBONE_ENTITY_TYPES else "document"),
                                    "method": lk.get("method", ""), "docs": set(), "surface_forms": set(), "decided_by": lk.get("decided_by", "")}
         if STATUS_RANK.get(lk["status"], 9) < STATUS_RANK.get(n["status"], 9):          # 같은 노드를 가리키는 더 확실한 상태를 따른다
             n["status"], n["method"] = lk["status"], lk.get("method", "")
