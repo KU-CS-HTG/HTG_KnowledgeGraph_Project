@@ -32,7 +32,7 @@ INC-SK텔레콤-202504
     26,960,000 (approx) | "약 2696만 건" | media, claimed(상한 적용), 2025-07-04, SKT-04
     26,960,000 (exact) | "2696만건" | media, claimed(상한 적용), 2025-07-04, SKT-05
     26,957,749 (exact) | "26,957,749件" | security_vendor, claimed(상한 적용), 2025-08-08, SKT-07
-    → 출처 간 차이: 26,957,749 ~ 26,960,000. 어느 쪽이 맞는지는 판정하지 않는다
+    → 표기 정밀도 차이: 26,957,749, 26,960,000. 같은 값을 다르게 반올림한 것으로 보이며 가장 정밀한 값은 26,957,749. 어느 쪽이 맞는지는 판정하지 않는다
   [affected_records] (records) 집단=유심 인증키(Ki) 구분=total
     26,144,363 (exact) | "26,144,363건" | official_government, confirmed, 2025-08-28, SKT-02
   [affected_records] (records) 집단=계정 기준 구분=total
@@ -94,7 +94,7 @@ INC-쿠팡-202511
   [affected_records] (records) 구분=total
     33,670,000 (exact) | "3,367만 건" | official_government, confirmed, 2026-02-10, CPG-01
     33,673,817 (exact) | "3367만3817건" | media, claimed(상한 적용), 2026-02-10, CPG-06
-    → 출처 간 차이: 33,670,000 ~ 33,673,817. 어느 쪽이 맞는지는 판정하지 않는다
+    → 표기 정밀도 차이: 33,670,000, 33,673,817. 같은 값을 다르게 반올림한 것으로 보이며 가장 정밀한 값은 33,673,817. 어느 쪽이 맞는지는 판정하지 않는다
   [affected_records] (records) 집단=고객 계정 구분=total
     33,700,000 (exact) | "33.7 million customer accounts" | affected_organization, confirmed, 2025-12-29, CPG-04
   [affected_records] (records) 집단=보유 확인된 계정 구분=total
@@ -125,4 +125,13 @@ INC-하나은행-202609
   [affected_people] (people) 집단=고객 구분=total
     89 (exact) | "89명" | affected_organization, confirmed, 2026-10-03, FIN-06
     89 (exact) | "89명" | media, claimed(상한 적용), 2026-10-14, FIN-15
+```
+
+# 특정 사건에 속하지 않는 수치
+
+- 여러 기관의 합계처럼 사건 하나의 피해가 아닌 수치. 그래프의 Measurement 노드로 만들지 않고 이 보고서에만 둔다.
+
+```
+금융권 16개사 합계 [affected_records] (records)
+    100,000 (approx) | "약 10만건" | media, claimed(상한 적용), 2026-10-14, FIN-15
 ```
