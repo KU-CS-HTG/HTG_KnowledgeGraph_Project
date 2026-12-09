@@ -120,6 +120,14 @@ def tally(rows) -> dict:
             "need_change": [r for r in ans if g(r, "judge_answer") in ("수정 필요", "삭제")]}
 
 
+def _same_number(a: str, b: str) -> bool:
+    try:
+        x, y = float(a), float(b)
+    except ValueError:
+        return False
+    return abs(x - y) <= 1e-6 * max(abs(x), abs(y), 1.0)        # 엑셀은 유효숫자 6자리까지 남기므로 그만큼의 오차는 같은 수로 본다
+
+
 def check_review_against_key(review, key_rows=None) -> list[str]:
     key_rows = key_rows if key_rows is not None else _load(KEY)
     key = {k["answer_id"]: k for k in key_rows}
@@ -130,6 +138,8 @@ def check_review_against_key(review, key_rows=None) -> list[str]:
             problems.append(f"행 {r['행']} {r['answer_id']}: 정답표에 없는 행")
             continue
         for c in ("incident", "metric", "group", "basis", "unit_kind", "currency", "value", "qualifier", "expected_status"):
+            if c == "value" and _same_number(r[c], k[c]):          # 엑셀이 큰 수를 1.34791E+11로 바꿔 저장해도 같은 수면 같게 본다
+                continue
             if r[c] != k[c]:
                 problems.append(f"행 {r['행']} {r['answer_id']}: {c}이(가) 정답표와 다름(정답표가 바뀌었으면 검토표를 다시 확인)")
     for i in key:
@@ -156,6 +166,12 @@ def self_test():
     t = tally(rv)
     assert t["answered"] == 1 and t["note_missing"] and t["need_change"]
     assert check_review_against_key(rv, [{**base, "value": "100"}])
+    big = {**base, "value": "134791000000"}
+    rvb = build_review([big], facts)
+    rvb[0]["value"] = "1.34791E+11"                                       # 엑셀이 바꾼 표기
+    assert check_review_against_key(rvb, [big]) == []
+    rvb[0]["value"] = "1.34792E+11"
+    assert check_review_against_key(rvb, [big])                           # 다른 수는 잡는다
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         pth = Path(d) / "r.csv"
