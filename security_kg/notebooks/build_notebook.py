@@ -99,8 +99,11 @@ OUT = WORK_ROOT / "out"; OUT.mkdir()
 
 def run(cmd, cwd=WORK, show=True):
     """작업 복사본에서 파이썬 스크립트를 실행하고 출력을 보여 준다."""
-    r = subprocess.run([sys.executable, *map(str, cmd)], cwd=cwd, capture_output=True, text=True)
-    out = (r.stdout + r.stderr).strip()
+    # 윈도우 기본 인코딩(cp949)에서도 한글이 깨지지 않도록 자식 프로세스와 읽는 쪽 모두 UTF-8로 맞춘다.
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    r = subprocess.run([sys.executable, *map(str, cmd)], cwd=cwd, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", env=env)
+    out = ((r.stdout or "") + (r.stderr or "")).strip()
     if show: print(out[-3500:])
     assert r.returncode == 0, f"실패: {cmd}\\n{out[-1500:]}"
     return out
