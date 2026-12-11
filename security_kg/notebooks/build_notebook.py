@@ -101,7 +101,7 @@ if WORK_ROOT.exists():
     def _force(fn, path, exc):                      # 윈도우의 읽기 전용 파일도 지운다
         os.chmod(path, 0o700); fn(path)
     shutil.rmtree(WORK_ROOT, onerror=_force)
-WORK_ROOT.mkdir(parents=True); MARK.write_text("security_kg 재현 노트북의 작업 폴더. 실행할 때마다 지우고 다시 만듭니다.\n", encoding="utf-8")
+WORK_ROOT.mkdir(parents=True); MARK.write_text("security_kg 재현 노트북의 작업 폴더. 실행할 때마다 지우고 다시 만듭니다.\\n", encoding="utf-8")
 WORK = WORK_ROOT / "security_kg"
 shutil.copytree(REPO, WORK, ignore=shutil.ignore_patterns("__pycache__", "_original_climatekg", "notebooks", "raw", "export"))
 OUT = WORK_ROOT / "out"; OUT.mkdir()
