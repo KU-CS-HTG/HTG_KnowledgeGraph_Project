@@ -81,7 +81,7 @@ md("""
 md("""
 ## 0. 준비 — 작업 복사본 만들기 ⚙️
 
-`security_kg/` 전체를 임시 폴더에 복사하고, 사람 판정이 들어 있는 파일 6개를 **비웁니다**. 그래야 4단계에서 판정을 하드코딩으로 넣었을 때의 변화를 볼 수 있습니다.
+`security_kg/` 전체를 고정된 작업 폴더(기본 `<임시 폴더>/security_kg_repro`)에 복사하고(다시 실행하면 그 폴더를 지우고 새로 만들어 폴더가 쌓이지 않습니다), 사람 판정이 들어 있는 파일 6개를 **비웁니다**. 그래야 4단계에서 판정을 하드코딩으로 넣었을 때의 변화를 볼 수 있습니다.
 """)
 code('''
 import csv, json, os, shutil, subprocess, sys, tempfile
@@ -92,7 +92,16 @@ REPO = next((p for p in [Path.cwd(), *Path.cwd().parents] if (p / "pipeline" / "
        or next((p / "security_kg" for p in [Path.cwd(), *Path.cwd().parents] if (p / "security_kg" / "pipeline").exists()), None)
 assert REPO, "security_kg 폴더를 찾지 못했습니다. REPO를 직접 지정하세요."
 
-WORK_ROOT = Path(tempfile.mkdtemp(prefix="security_kg_repro_"))
+# 작업 폴더는 고정 위치 하나만 쓴다(실행할 때마다 새로 만들지 않고 지우고 다시 만든다). 바꾸려면 환경변수 SECURITY_KG_WORK.
+WORK_ROOT = Path(os.environ.get("SECURITY_KG_WORK", Path(tempfile.gettempdir()) / "security_kg_repro")).resolve()
+MARK = WORK_ROOT / ".security_kg_repro"
+if WORK_ROOT.exists():
+    # 우리가 만든 폴더(표시 파일이 있는 곳)만 지운다. 다른 폴더를 가리키면 멈춘다.
+    assert MARK.exists() or not any(WORK_ROOT.iterdir()), f"{WORK_ROOT}은 이 노트북이 만든 폴더가 아니라 지우지 않습니다. SECURITY_KG_WORK를 다른 경로로 지정하세요."
+    def _force(fn, path, exc):                      # 윈도우의 읽기 전용 파일도 지운다
+        os.chmod(path, 0o700); fn(path)
+    shutil.rmtree(WORK_ROOT, onerror=_force)
+WORK_ROOT.mkdir(parents=True); MARK.write_text("security_kg 재현 노트북의 작업 폴더. 실행할 때마다 지우고 다시 만듭니다.\n", encoding="utf-8")
 WORK = WORK_ROOT / "security_kg"
 shutil.copytree(REPO, WORK, ignore=shutil.ignore_patterns("__pycache__", "_original_climatekg", "notebooks", "raw", "export"))
 OUT = WORK_ROOT / "out"; OUT.mkdir()
